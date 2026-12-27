@@ -34,14 +34,51 @@ fn start(state: State, window: &adw::ApplicationWindow, toasts: &adw::ToastOverl
     add_actions(&ctx);
     build(&ctx, "browsers");
     // The system browser may have been changed in Settings meanwhile.
-    window.connect_is_active_notify({
+    let handler = window.connect_is_active_notify({
         let ctx = ctx.clone();
         move |window| {
-            if window.is_active() {
+            if !window.is_active() {
+                return;
+            }
+            if ctx.read(State::changed_outside) {
+                reload(&ctx);
+            } else {
                 ctx.refresh();
             }
         }
     });
+    ctx.0.activation.replace(Some(handler));
+}
+
+/// Reads the settings file again after someone else has edited it.
+pub fn reload(ctx: &Ctx) {
+    // An open dialog may be editing a rule that has moved or is gone.
+    if let Some(dialog) = ctx.window().visible_dialog() {
+        dialog.force_close();
+    }
+    match State::open(config::default_path()) {
+        Ok(state) => {
+            ctx.0.state.replace(state);
+            ensure_default_browser(ctx);
+            if let Some(action) = ctx.window().lookup_action("language").and_downcast::<gio::SimpleAction>() {
+                action.set_state(&language_code(ctx.language()).to_variant());
+            }
+            rebuild(ctx);
+        }
+        Err(e) => {
+            // The damaged page starts afresh once the file is usable.
+            if let Some(handler) = ctx.0.activation.take() {
+                ctx.window().disconnect(handler);
+            }
+            ctx.0.toasts.set_child(Some(&damaged(&e, ctx.window(), &ctx.0.toasts)));
+        }
+    }
+}
+
+/// Builds the pages again, staying on the same one.
+pub fn rebuild(ctx: &Ctx) {
+    let page = ctx.0.pages.borrow().visible_child_name();
+    build(ctx, page.as_deref().unwrap_or("browsers"));
 }
 
 /// Picks a default browser when there is none: on first start, or after the
@@ -111,10 +148,7 @@ fn add_actions(ctx: &Ctx) {
             action.set_state(&code.to_variant());
             let ctx = ctx.clone();
             // Not right now: the menu being replaced is still handling the click.
-            glib::idle_add_local_once(move || {
-                let page = ctx.0.pages.borrow().visible_child_name().unwrap_or_default();
-                build(&ctx, &page);
-            });
+            glib::idle_add_local_once(move || rebuild(&ctx));
         }
     });
     ctx.window().add_action(&language);

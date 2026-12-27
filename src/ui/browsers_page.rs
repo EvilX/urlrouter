@@ -77,8 +77,10 @@ fn add_rows(
             move |radio| {
                 badge.set_visible(radio.is_active());
                 let changed = ctx.read(|s| s.config.default_browser.as_ref() != Some(&id));
-                if radio.is_active() && changed {
-                    ctx.apply(|s| s.set_default_browser(&id));
+                if radio.is_active() && changed && ctx.apply(|s| s.set_default_browser(&id)).is_some() {
+                    let ctx = ctx.clone();
+                    // After the click: refreshing replaces this very row.
+                    gtk::glib::idle_add_local_once(move || ctx.refresh());
                 }
             }
         });

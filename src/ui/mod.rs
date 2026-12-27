@@ -35,6 +35,8 @@ struct Inner {
     /// The pages on screen; replaced when the language changes.
     pages: RefCell<adw::ViewStack>,
     on_refresh: RefCell<Vec<Rc<dyn Fn()>>>,
+    /// Watches for the window coming back to the front.
+    activation: RefCell<Option<gtk::glib::SignalHandlerId>>,
 }
 
 impl Ctx {
@@ -45,6 +47,7 @@ impl Ctx {
             toasts: toasts.clone(),
             pages: RefCell::default(),
             on_refresh: RefCell::default(),
+            activation: RefCell::default(),
         }))
     }
 
@@ -58,10 +61,26 @@ impl Ctx {
         f(&self.0.state.borrow())
     }
 
-    /// Changes the settings; shows a toast and returns `None` on failure.
+    /// Changes the settings. On failure returns `None`, shows a toast, and
+    /// puts the widgets back to what the settings really are.
     pub fn apply<T>(&self, f: impl FnOnce(&mut State) -> Result<T, ConfigError>) -> Option<T> {
         let result = f(&mut self.0.state.borrow_mut());
-        result.map_err(|e| self.fail(&e.to_string())).ok()
+        let error = match result {
+            Ok(value) => return Some(value),
+            Err(error) => error,
+        };
+        let ctx = self.clone();
+        // Not right now: the widget being replaced is still handling its signal.
+        gtk::glib::idle_add_local_once(move || {
+            if matches!(error, ConfigError::ChangedOutside) {
+                window::reload(&ctx);
+                ctx.toast(ctx.tr(Msg::ChangedOutside));
+            } else {
+                window::rebuild(&ctx);
+                ctx.fail(&error.to_string());
+            }
+        });
+        None
     }
 
     pub fn tr(&self, msg: Msg) -> &'static str {

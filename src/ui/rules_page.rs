@@ -135,7 +135,6 @@ fn rule_row(ctx: &Ctx, list: &Rc<List>, index: usize, rule: &Rule, browser: Opti
                 return;
             }
             if ctx.apply(|s| s.set_rule_enabled(index, enabled)).is_none() {
-                button.set_active(stored);
                 return;
             }
             if let Some(row) = row.upgrade() {

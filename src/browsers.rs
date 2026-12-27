@@ -4,6 +4,8 @@ use crate::APP_ID;
 use crate::config::Config;
 use gio::prelude::*;
 use gio_unix::DesktopAppInfo;
+use std::ffi::{OsStr, OsString};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -34,11 +36,16 @@ pub enum CommandError {
     Loop,
 }
 
+/// `%U` is what most `.desktop` files use, and commands get copied from there.
+fn has_placeholder(arg: &str) -> bool {
+    arg.contains("%u") || arg.contains("%U")
+}
+
 /// Splits a command into arguments, `%u` still in place.
 pub fn parse_command(command: &str) -> Result<Vec<String>, CommandError> {
     let argv = shell_words::split(command).map_err(|_| CommandError::Syntax)?;
     let program = match argv.first() {
-        Some(program) if !program.is_empty() && !program.contains("%u") => program,
+        Some(program) if !program.is_empty() && !has_placeholder(program) => program,
         _ => return Err(CommandError::Empty),
     };
     let name = Path::new(program).file_name().and_then(|n| n.to_str()).unwrap_or_default();
@@ -52,9 +59,9 @@ pub fn parse_command(command: &str) -> Result<Vec<String>, CommandError> {
 /// Puts the link in place of `%u`, or at the end when there is no `%u`.
 pub fn build_argv(command: &str, url: &str) -> Result<Vec<String>, CommandError> {
     let mut argv = parse_command(command)?;
-    if argv.iter().any(|a| a.contains("%u")) {
+    if argv.iter().any(|a| has_placeholder(a)) {
         for arg in &mut argv {
-            *arg = arg.replace("%u", url);
+            *arg = arg.replace("%U", "%u").replace("%u", url);
         }
     } else {
         argv.push(url.to_string());
@@ -115,12 +122,32 @@ pub fn resolve(config: &Config, id: &str) -> Option<Browser> {
         .or_else(|| DesktopAppInfo::new(id).and_then(|app| from_app(&app)))
 }
 
+/// The token that lets a browser take the focus, as `(variable, value)` pairs.
+/// GTK removes these variables from the environment as soon as the library is
+/// loaded, so they are read from the environment the process started with.
+fn focus_tokens() -> Vec<(OsString, OsString)> {
+    let initial = std::fs::read("/proc/self/environ").unwrap_or_default();
+    initial
+        .split(|&byte| byte == 0)
+        .filter_map(|entry| {
+            let at = entry.iter().position(|&byte| byte == b'=')?;
+            let (name, value) = (&entry[..at], &entry[at + 1..]);
+            let wanted = [&b"XDG_ACTIVATION_TOKEN"[..], b"DESKTOP_STARTUP_ID"].contains(&name);
+            wanted.then(|| (OsStr::from_bytes(name).to_owned(), OsStr::from_bytes(value).to_owned()))
+        })
+        .collect()
+}
+
 /// Starts the browser and returns at once; it outlives this process.
 pub fn launch(browser: &Browser, url: &str) -> Result<(), String> {
     match &browser.kind {
         Kind::System => {
             let app = DesktopAppInfo::new(&browser.id).ok_or("not installed")?;
-            app.launch_uris(&[url], gio::AppLaunchContext::NONE).map_err(|e| e.to_string())?;
+            let context = gio::AppLaunchContext::new();
+            for (name, value) in focus_tokens() {
+                context.setenv(name, value);
+            }
+            app.launch_uris(&[url], Some(&context)).map_err(|e| e.to_string())?;
             // A D-Bus activated browser gets its message asynchronously;
             // exiting before it is sent would lose the link.
             if let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
@@ -132,6 +159,7 @@ pub fn launch(browser: &Browser, url: &str) -> Result<(), String> {
             let argv = build_argv(command, url).map_err(|e| format!("{e:?}"))?;
             Command::new(&argv[0])
                 .args(&argv[1..])
+                .envs(focus_tokens())
                 .process_group(0)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
@@ -186,5 +214,10 @@ mod tests {
         assert_eq!(resolve(&config, "custom-1").unwrap().name, "Mine");
         assert_eq!(resolve(&config, "custom-2"), None);
         assert_eq!(resolve(&config, "dev.urlrouter.UrlRouter.desktop"), None);
+    }
+
+    #[test]
+    fn desktop_file_placeholder_is_understood() {
+        assert_eq!(build_argv("chrome %U", "https://a/").unwrap(), ["chrome", "https://a/"]);
     }
 }

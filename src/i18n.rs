@@ -57,6 +57,8 @@ messages! {
         "URL Router пока не получает ссылки";
     SetAsSystemBrowser: "Set as System Browser", "Сделать системным браузером";
     ActionFailed: "Could not apply the change: {}", "Не удалось применить изменение: {}";
+    ChangedOutside: "The settings file was changed elsewhere and has been reloaded. Try again.",
+        "Файл настроек изменён в другом месте и перечитан. Повторите действие.";
     DamagedTitle: "Settings File Is Damaged", "Файл настроек повреждён";
     OpenFile: "Open File", "Открыть файл";
     StartOver: "Start Over", "Начать заново";

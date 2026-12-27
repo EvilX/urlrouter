@@ -14,6 +14,7 @@ pub enum Language {
 
 /// A browser the user added by hand.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CustomBrowser {
     pub id: String,
     pub name: String,
@@ -23,6 +24,7 @@ pub struct CustomBrowser {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Rule {
     pub name: String,
     #[serde(default = "enabled_by_default")]
@@ -38,7 +40,8 @@ fn enabled_by_default() -> bool {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+// Ignoring an unknown key, say a misspelled `[[rules]]`, would erase it on save.
+#[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub language: Language,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -55,6 +58,8 @@ pub struct Config {
 pub enum ConfigError {
     Io(std::io::Error),
     Parse(String),
+    /// Someone else has edited the file since it was read.
+    ChangedOutside,
 }
 
 impl std::fmt::Display for ConfigError {
@@ -62,6 +67,7 @@ impl std::fmt::Display for ConfigError {
         match self {
             ConfigError::Io(e) => e.fmt(f),
             ConfigError::Parse(e) => e.fmt(f),
+            ConfigError::ChangedOutside => f.write_str("the settings file was changed elsewhere"),
         }
     }
 }
@@ -196,5 +202,16 @@ browser = "com.microsoft.Edge.desktop"
         example().save(&link).unwrap();
         assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
         assert_eq!(Config::load(&target).unwrap(), example());
+    }
+
+    #[test]
+    fn unknown_keys_are_errors_not_lost_rules() {
+        for text in [
+            "[[rules]]\nname='a'\nmatch=['a.com']\nbrowser='b'",
+            "[[rule]]\nname='a'\nmatch=['a.com']\nbrowser='b'\nenable=false",
+            "[[browser]]\nid='a'\nname='a'\ncommand='b'\nicn='c'",
+        ] {
+            assert!(matches!(load_text(text), Err(ConfigError::Parse(_))), "{text}");
+        }
     }
 }

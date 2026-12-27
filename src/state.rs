@@ -12,11 +12,22 @@ type Result<T> = std::result::Result<T, ConfigError>;
 pub struct State {
     pub config: Config,
     path: PathBuf,
+    /// The file as last read or written here; `None` when there was none.
+    seen: Option<Vec<u8>>,
+}
+
+fn contents(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 impl State {
     pub fn open(path: PathBuf) -> Result<State> {
-        Ok(State { config: Config::load(&path)?, path })
+        let seen = contents(&path)?;
+        Ok(State { config: Config::load(&path)?, path, seen })
     }
 
     /// Starts over with default settings, keeping a copy of the damaged file.
@@ -27,18 +38,26 @@ impl State {
         let mut copy = path.as_os_str().to_owned();
         copy.push(format!(".bak-{stamp}"));
         std::fs::copy(path, copy)?;
-        let state = State { config: Config::default(), path: path.to_path_buf() };
-        state.config.save(path)?;
-        Ok(state)
+        Config::default().save(path)?;
+        State::open(path.to_path_buf())
+    }
+
+    /// Whether the file differs from what these settings were read from.
+    pub fn changed_outside(&self) -> bool {
+        contents(&self.path).is_ok_and(|now| now != self.seen)
     }
 
     fn change<T>(&mut self, edit: impl FnOnce(&mut Config) -> T) -> Result<T> {
+        if contents(&self.path)? != self.seen {
+            return Err(ConfigError::ChangedOutside);
+        }
         let before = self.config.clone();
         let result = edit(&mut self.config);
         if let Err(e) = self.config.save(&self.path) {
             self.config = before;
             return Err(e);
         }
+        self.seen = contents(&self.path)?;
         Ok(result)
     }
 
@@ -261,5 +280,26 @@ mod tests {
             .find(|e| e.file_name().to_string_lossy().starts_with("config.toml.bak-"))
             .unwrap();
         assert_eq!(fs::read_to_string(copy.path()).unwrap(), "rule = [");
+    }
+
+    #[test]
+    fn outside_edit_is_never_overwritten() {
+        let (dir, mut s) = state(&["a"]);
+        let path = dir.path().join("config.toml");
+        for outside in ["language = 'ru'", "rule = ["] {
+            fs::write(&path, outside).unwrap();
+            assert!(s.changed_outside());
+            assert!(matches!(s.set_rule_enabled(0, false), Err(ConfigError::ChangedOutside)));
+            assert_eq!(fs::read_to_string(&path).unwrap(), outside);
+            assert!(s.config.rules[0].enabled);
+        }
+    }
+
+    #[test]
+    fn own_changes_are_not_outside_edits() {
+        let (_dir, mut s) = state(&["a"]);
+        assert!(!s.changed_outside());
+        s.set_rule_enabled(0, false).unwrap();
+        assert!(!s.changed_outside());
     }
 }

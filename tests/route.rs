@@ -18,7 +18,7 @@ impl Sandbox {
         fs::create_dir_all(&apps).unwrap();
         fs::create_dir_all(sandbox.path("config/urlrouter")).unwrap();
         let fake = sandbox.fake();
-        fs::write(&fake, format!("#!/bin/sh\necho \"$@\" >> '{}'\n", sandbox.path("log").display())).unwrap();
+        fs::write(&fake, format!("#!/bin/sh\necho \"$@\" >> '{}'\nenv > \"$0.env\"\n", sandbox.path("log").display())).unwrap();
         fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
         for name in browsers {
             let entry = format!(
@@ -53,6 +53,8 @@ impl Sandbox {
             .env("XDG_DATA_HOME", self.path("data"))
             .env("XDG_DATA_DIRS", self.path("none"))
             .env("XDG_CONFIG_DIRS", self.path("none"))
+            .env("XDG_ACTIVATION_TOKEN", "test-token")
+            .env("DESKTOP_STARTUP_ID", "test-id")
             .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
             .output()
             .unwrap()
@@ -212,4 +214,18 @@ fn version_is_printed() {
     let out = Sandbox::new(&[], "").run(&["--version"]);
     assert!(out.status.success());
     assert_eq!(String::from_utf8_lossy(&out.stdout), format!("urlrouter {}\n", env!("CARGO_PKG_VERSION")));
+}
+
+/// Without the token the desktop does not let the browser take the focus.
+#[test]
+fn focus_token_reaches_the_browser() {
+    for link in ["https://other.com/", "https://own.com/"] {
+        let s = Sandbox::new(&["a", "b"], RULES);
+        s.run(&[link]);
+        s.log(1);
+        std::thread::sleep(Duration::from_millis(100));
+        let env = fs::read_to_string(s.path("fake.sh.env")).unwrap();
+        assert!(env.contains("XDG_ACTIVATION_TOKEN=test-token"), "{link}");
+        assert!(env.contains("DESKTOP_STARTUP_ID=test-id"), "{link}");
+    }
 }
