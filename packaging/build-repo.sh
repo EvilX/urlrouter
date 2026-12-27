@@ -115,7 +115,5 @@ gpgkey=$URL/key.asc
 EOF
 # Without .nojekyll GitHub Pages skips names that start with "_".
 touch "$SITE/.nojekyll"
-SRC=$(dirname "$(realpath "$0")")/..
-sed "s|@URL@|$URL|g" "$SRC/packaging/site/index.html" > "$SITE/index.html"
-cp "$SRC/data/dev.urlrouter.UrlRouter.svg" "$SITE/icon.svg"
+"$(dirname "$(realpath "$0")")/build-site.sh" "$SITE"
 find "$SITE" -name '*.rpm' -o -name '*.deb' | sed "s|$SITE/||" | sort
