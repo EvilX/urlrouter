@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=URL Router
+Name[ru]=URL Router
+Comment=Open each link in the browser your rules choose
+Comment[ru]=Открывает каждую ссылку в браузере, выбранном по правилам
+Exec=urlrouter %U
+Icon=dev.urlrouter.UrlRouter
+Categories=Network;WebBrowser;
+Keywords=browser;link;url;rules;
+Keywords[ru]=браузер;ссылка;правила;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;
+StartupNotify=true
