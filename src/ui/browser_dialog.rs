@@ -1,5 +1,5 @@
 use super::Ctx;
-use crate::browsers::{self, Browser, CommandError, Kind};
+use crate::browsers::{self, Browser, Kind};
 use crate::i18n::Msg;
 use adw::prelude::*;
 use gtk::gio;
@@ -42,11 +42,7 @@ pub fn present(ctx: &Ctx, browser: Option<&Browser>) {
             let shown = problem.filter(|_| !text.is_empty());
             error.set_visible(shown.is_some());
             if let Some(problem) = shown {
-                error.set_label(ctx.tr(match problem {
-                    CommandError::Empty => Msg::CommandEmpty,
-                    CommandError::Syntax => Msg::CommandSyntax,
-                    CommandError::Loop => Msg::CommandLoop,
-                }));
+                error.set_label(ctx.tr(problem.message()));
                 command.add_css_class("error");
             } else {
                 command.remove_css_class("error");

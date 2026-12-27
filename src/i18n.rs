@@ -39,6 +39,8 @@ messages! {
         "Правило «{}»: браузер {} недоступен";
     DefaultBrowserUnavailable: "Default browser {} is unavailable",
         "Браузер по умолчанию {} недоступен";
+    LinkLoops: "Link not opened: the browser keeps sending it back to URL Router",
+        "Ссылка не открыта: браузер возвращает её обратно в URL Router";
     UnknownOption: "Unknown option: {}", "Неизвестный параметр: {}";
     Usage: "Usage: urlrouter [URL...]\n\nOpens each link in the browser your rules choose.\nWithout arguments, opens the settings window.",
         "Использование: urlrouter [URL...]\n\nОткрывает каждую ссылку в браузере, выбранном по правилам.\nБез аргументов открывает окно настроек.";
@@ -91,6 +93,8 @@ messages! {
     CommandEmpty: "The command must start with a program.", "Команда должна начинаться с программы.";
     CommandLoop: "This command would send the link back to URL Router.",
         "Эта команда вернёт ссылку обратно в URL Router.";
+    CommandLinkInScript: "A link must not be part of a shell script: it could run any command. Pass it as an argument: sh -c 'firefox \"$1\"' sh %u",
+        "Ссылка не должна быть частью скрипта оболочки: так она может выполнить любую команду. Передайте её аргументом: sh -c 'firefox \"$1\"' sh %u";
     IconField: "Icon name or file", "Имя значка или файл";
     ChooseFile: "Choose File", "Выбрать файл";
     DeleteBrowserTitle: "Delete “{}”?", "Удалить «{}»?";

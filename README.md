@@ -53,7 +53,9 @@ the link opens in the default one and a notification says why.
 `http` and `https` are treated alike, except in regular expressions.
 
 To use a browser profile or a private window, add your own browser with a
-command such as `google-chrome --profile-directory=Work %u`.
+command such as `google-chrome --profile-directory=Work %u`. In a shell script,
+pass the link as an argument, `sh -c 'firefox "$1"' sh %u`: a link inside the
+script itself could run any command, so such commands are rejected.
 
 Only links opened from other applications pass through URL Router. A link
 clicked inside a browser stays in that browser.

@@ -366,7 +366,8 @@ impl Tray {
         }
         let browser = self.menu.borrow().browser(id).cloned();
         let (name, result) = if let Some(browser) = browser {
-            let result = browsers::start(&browser);
+            let language = self.config.borrow().language;
+            let result = browsers::start(&browser, language);
             (browser.name, result)
         } else if id == menu::CONTROL_PANEL {
             let result = browsers::spawn_detached(Command::new(&self.program));

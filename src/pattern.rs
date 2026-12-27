@@ -16,7 +16,15 @@ enum HostMatch {
     Exact(String),
     /// The host itself and everything below it.
     Subdomains(String),
-    Glob(Regex),
+    Glob(String),
+}
+
+/// A path with its query, where `*` stands for any text.
+#[derive(Debug, Clone)]
+enum PathMatch {
+    Glob(String),
+    /// `/section/*`: the section itself and everything below it.
+    Section(String),
 }
 
 #[derive(Debug, Clone)]
@@ -25,8 +33,8 @@ enum Kind {
     Address {
         host: HostMatch,
         port: Option<u16>,
-        /// Matched against the path with its query; `None` accepts any path.
-        path: Option<Regex>,
+        /// `None` accepts any path.
+        path: Option<PathMatch>,
     },
 }
 
@@ -68,7 +76,7 @@ impl Pattern {
                     && port.is_none_or(|p| url.port_or_known_default() == Some(p))
                     && path
                         .as_ref()
-                        .is_none_or(|p| p.is_match(&url[url::Position::BeforePath..url::Position::AfterQuery]))
+                        .is_none_or(|p| p.matches(&url[url::Position::BeforePath..url::Position::AfterQuery]))
             }
         }
     }
@@ -76,14 +84,49 @@ impl Pattern {
 
 impl HostMatch {
     fn matches(&self, host: &str) -> bool {
+        let host = without_root_dot(host);
         match self {
             HostMatch::Exact(h) => host == h || host.strip_prefix("www.") == Some(h),
             HostMatch::Subdomains(h) => {
                 host == h || host.strip_suffix(h.as_str()).is_some_and(|rest| rest.ends_with('.'))
             }
-            HostMatch::Glob(regex) => regex.is_match(host),
+            HostMatch::Glob(glob) => glob_matches(glob, host),
         }
     }
+}
+
+impl PathMatch {
+    fn matches(&self, path: &str) -> bool {
+        match self {
+            PathMatch::Glob(glob) => glob_matches(glob, path),
+            PathMatch::Section(section) => {
+                glob_matches(section, path)
+                    || ["/*", "?*"].iter().any(|rest| glob_matches(&format!("{section}{rest}"), path))
+            }
+        }
+    }
+}
+
+/// `example.com.` is the full form of `example.com` and opens the same site.
+fn without_root_dot(host: &str) -> &str {
+    host.strip_suffix('.').unwrap_or(host)
+}
+
+/// Compares the whole text; `*` stands for any text. Unlike a regular
+/// expression, needs no compiling, which would cost more than the rest of the
+/// routing.
+fn glob_matches(glob: &str, text: &str) -> bool {
+    let Some((start, rest)) = glob.split_once('*') else { return glob == text };
+    let (middle, end) = rest.rsplit_once('*').unwrap_or(("", rest));
+    let Some(mut text) = text.strip_prefix(start).and_then(|t| t.strip_suffix(end)) else { return false };
+    // The earliest place for each part leaves the most room for the next ones.
+    for part in middle.split('*') {
+        match text.find(part) {
+            Some(at) => text = &text[at + part.len()..],
+            None => return false,
+        }
+    }
+    true
 }
 
 fn split_port(authority: &str) -> Result<(&str, Option<u16>), PatternError> {
@@ -107,33 +150,24 @@ fn parse_host(host: &str) -> Result<HostMatch, PatternError> {
         if !host.chars().all(valid) {
             return Err(PatternError::BadHost);
         }
-        return Ok(HostMatch::Glob(anchored(&glob(&host.to_ascii_lowercase()))?));
+        return Ok(HostMatch::Glob(without_root_dot(host).to_ascii_lowercase()));
     }
     let base = url::Host::parse(base).map_err(|_| PatternError::BadHost)?.to_string();
+    let base = without_root_dot(&base).to_string();
     Ok(if subdomains { HostMatch::Subdomains(base) } else { HostMatch::Exact(base) })
 }
 
-fn parse_path(path: &str) -> Result<Option<Regex>, PatternError> {
+fn parse_path(path: &str) -> Result<Option<PathMatch>, PatternError> {
     if matches!(path, "" | "/" | "/*") {
         return Ok(None);
     }
     // Encode the path exactly as links encode theirs.
     let url = Url::parse(&format!("http://x{path}")).map_err(|_| PatternError::BadHost)?;
     let path = &url[url::Position::BeforePath..url::Position::AfterQuery];
-    // `/section/*` also covers `/section` itself.
-    let source = match path.strip_suffix("/*") {
-        Some(section) => format!("{}(?:[/?].*)?", glob(section)),
-        None => glob(path),
-    };
-    anchored(&source).map(Some)
-}
-
-fn glob(text: &str) -> String {
-    text.split('*').map(regex::escape).collect::<Vec<_>>().join(".*")
-}
-
-fn anchored(source: &str) -> Result<Regex, PatternError> {
-    Regex::new(&format!("^(?:{source})$")).map_err(|e| PatternError::BadRegex(e.to_string()))
+    Ok(Some(match path.strip_suffix("/*") {
+        Some(section) => PathMatch::Section(section.to_string()),
+        None => PathMatch::Glob(path.to_string()),
+    }))
 }
 
 #[cfg(test)]
@@ -151,6 +185,28 @@ mod tests {
         assert!(!m("example.com", "https://mail.example.com/"));
         assert!(!m("example.com", "https://notexample.com/"));
         assert!(!m("company.com", "https://company.com@evil.com/"));
+    }
+
+    /// `example.com.` is the same site, so it must not slip past a rule.
+    #[test]
+    fn trailing_dot_is_the_same_host() {
+        for pattern in ["example.com", "*.example.com", "exam*.com", "example.com/a/*", "example.com."] {
+            assert!(m(pattern, "https://example.com./a/b"), "{pattern}");
+            assert!(m(pattern, "https://example.com/a/b"), "{pattern}");
+        }
+    }
+
+    #[test]
+    fn stars_stand_for_any_text() {
+        assert!(m("git*.com", "https://github.com/"));
+        assert!(!m("git*.com", "https://github.com.evil.org/"));
+        assert!(m("a.com/x*z/*", "https://a.com/x/y/z/w"));
+        assert!(m("a.com/x*z/*", "https://a.com/xz?q"));
+        assert!(!m("a.com/x*z/*", "https://a.com/xyzw"));
+        assert!(m("a.com/*.pdf", "https://a.com/b.pdf.pdf"));
+        assert!(!m("a.com/*.pdf", "https://a.com/b.pdf?x"));
+        assert!(m("a.com/s?q=*", "https://a.com/s?q=1"));
+        assert!(!m("a.com/s?q=*", "https://a.com/sxq=1"));
     }
 
     #[test]

@@ -1,7 +1,8 @@
 //! Finds installed browsers and starts them.
 
 use crate::APP_ID;
-use crate::config::Config;
+use crate::config::{Config, Language};
+use crate::i18n::{Msg, tr};
 use gio::prelude::*;
 use gio_unix::DesktopAppInfo;
 use std::ffi::{OsStr, OsString};
@@ -9,6 +10,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
@@ -34,11 +36,59 @@ pub enum CommandError {
     Syntax,
     /// The command would hand the link back to URL Router.
     Loop,
+    /// A shell would read the link as a part of its script and run what it says.
+    LinkInScript,
+}
+
+impl CommandError {
+    pub fn message(self) -> Msg {
+        match self {
+            CommandError::Empty => Msg::CommandEmpty,
+            CommandError::Syntax => Msg::CommandSyntax,
+            CommandError::Loop => Msg::CommandLoop,
+            CommandError::LinkInScript => Msg::CommandLinkInScript,
+        }
+    }
 }
 
 /// `%U` is what most `.desktop` files use, and commands get copied from there.
 fn has_placeholder(arg: &str) -> bool {
     arg.contains("%u") || arg.contains("%U")
+}
+
+/// Whether the link would become a part of a script instead of an argument.
+fn link_in_script(argv: &[String]) -> bool {
+    // Several words in one argument are a command line for another program.
+    argv.iter().any(|arg| has_placeholder(arg) && arg.contains(char::is_whitespace))
+        || (0..argv.len()).any(|i| is_shell(&argv[i]) && shell_runs_link(&argv[i + 1..]))
+}
+
+fn is_shell(program: &str) -> bool {
+    let name = Path::new(program).file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    matches!(name, "sh" | "bash" | "dash" | "ash" | "zsh" | "ksh" | "mksh" | "fish" | "csh" | "tcsh")
+}
+
+/// Reads a shell's arguments up to its script: `-c 'script'`.
+fn shell_runs_link(args: &[String]) -> bool {
+    let mut inline = false;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        if arg.starts_with("--command=") {
+            return has_placeholder(arg);
+        }
+        if !arg.starts_with(['-', '+']) {
+            // Without `-c` this is a script file, and the rest are its arguments.
+            return inline && has_placeholder(arg);
+        }
+        let short = !arg.starts_with("--");
+        inline |= arg == "--command" || (short && arg.contains('c'));
+        if short && arg.ends_with(['o', 'O']) {
+            // The name of an option, as in `-o pipefail`.
+            args.next();
+        }
+    }
+    // A link added at the end would be the script.
+    inline
 }
 
 /// Splits a command into arguments, `%u` still in place.
@@ -52,6 +102,9 @@ pub fn parse_command(command: &str) -> Result<Vec<String>, CommandError> {
     let gio_open = name == "gio" && argv.get(1).is_some_and(|a| a == "open");
     if matches!(name, "urlrouter" | "xdg-open") || gio_open {
         return Err(CommandError::Loop);
+    }
+    if link_in_script(&argv) {
+        return Err(CommandError::LinkInScript);
     }
     Ok(argv)
 }
@@ -145,22 +198,57 @@ fn focus_tokens() -> Vec<(OsString, OsString)> {
         .collect()
 }
 
+/// Counts how many times in a row a link has passed through URL Router, as
+/// `<count> <time of the last pass>`.
+const HOPS: &str = "URLROUTER_HOPS";
+const MAX_HOPS: u32 = 3;
+/// A loop comes back at once. Whatever takes longer is a new link, opened by a
+/// program that has inherited the variable.
+const HOP_SECONDS: u64 = 10;
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+fn hops() -> u32 {
+    let read = || {
+        let value = std::env::var(HOPS).ok()?;
+        let (count, last) = value.split_once(' ')?;
+        let age = now().checked_sub(last.parse().ok()?)?;
+        (age <= HOP_SECONDS).then(|| count.parse().ok())?
+    };
+    read().unwrap_or(0)
+}
+
+/// Whether browsers keep handing the link back to URL Router, say through a
+/// wrapper script that calls `xdg-open`.
+pub fn is_looping() -> bool {
+    hops() >= MAX_HOPS
+}
+
 /// Opens the link and returns at once; the browser outlives this process.
-pub fn launch(browser: &Browser, url: &str) -> Result<(), String> {
-    run(browser, Some(url), &focus_tokens())
+pub fn launch(browser: &Browser, url: &str, language: Language) -> Result<(), String> {
+    let mut variables = focus_tokens();
+    variables.push((HOPS.into(), format!("{} {}", hops().saturating_add(1), now()).into()));
+    run(browser, Some(url), &variables, language)
 }
 
 /// Starts the browser without a link.
-pub fn start(browser: &Browser) -> Result<(), String> {
-    run(browser, None, &[])
+pub fn start(browser: &Browser, language: Language) -> Result<(), String> {
+    run(browser, None, &[], language)
 }
 
-fn run(browser: &Browser, url: Option<&str>, tokens: &[(OsString, OsString)]) -> Result<(), String> {
+fn run(
+    browser: &Browser,
+    url: Option<&str>,
+    variables: &[(OsString, OsString)],
+    language: Language,
+) -> Result<(), String> {
     match &browser.kind {
         Kind::System => {
             let app = DesktopAppInfo::new(&browser.id).ok_or("not installed")?;
             let context = gio::AppLaunchContext::new();
-            for (name, value) in tokens {
+            for (name, value) in variables {
                 context.setenv(name, value);
             }
             app.launch_uris(url.as_slice(), Some(&context)).map_err(|e| e.to_string())?;
@@ -176,9 +264,9 @@ fn run(browser: &Browser, url: Option<&str>, tokens: &[(OsString, OsString)]) ->
                 Some(url) => build_argv(command, url),
                 None => start_argv(command),
             }
-            .map_err(|e| format!("{e:?}"))?;
+            .map_err(|e| format!("{command}\n{}", tr(language, e.message())))?;
             let mut command = Command::new(&argv[0]);
-            command.args(&argv[1..]).envs(tokens.iter().cloned());
+            command.args(&argv[1..]).envs(variables.iter().cloned());
             spawn_detached(command).map_err(|e| format!("{}: {e}", argv[0]))
         }
     }
@@ -216,6 +304,30 @@ mod tests {
     fn looping_commands_are_rejected() {
         for c in ["xdg-open %u", "/usr/bin/xdg-open", "gio open %u", "/home/me/.local/bin/urlrouter %u"] {
             assert_eq!(parse_command(c), Err(CommandError::Loop), "{c}");
+        }
+    }
+
+    /// The shell would run whatever a link says, such as `$(command)`.
+    #[test]
+    fn link_inside_a_shell_script_is_rejected() {
+        for c in [
+            "sh -c 'firefox %u'",
+            "/bin/bash -lc 'firefox %U'",
+            "env A=1 sh -c 'firefox \"%u\"'",
+            "sh -c %u",
+            "bash -o pipefail -c x;%u",
+            "bash -c",
+            "fish --command=firefox;%u",
+            "ssh host 'firefox %u'",
+        ] {
+            assert!(parse_command(c).is_err(), "{c}");
+        }
+    }
+
+    #[test]
+    fn link_passed_to_a_script_as_an_argument_is_accepted() {
+        for c in ["sh -c 'firefox \"$1\"' sh %u", "bash open.sh -c %u", "sh open.sh", "chrome --app=%u -c"] {
+            assert!(parse_command(c).is_ok(), "{c}");
         }
     }
 

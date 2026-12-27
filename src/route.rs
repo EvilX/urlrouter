@@ -72,6 +72,11 @@ pub fn run(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     }
 
+    if browsers::is_looping() {
+        notify::send(text(Msg::LinkLoops), &args.join("\n"));
+        return ExitCode::FAILURE;
+    }
+
     let mut all_opened = true;
     for arg in args {
         all_opened &= open(&config, damage.as_deref(), &Target::parse(arg));
@@ -129,7 +134,7 @@ fn open(config: &Config, damage: Option<&str>, target: &Target) -> bool {
 
 /// On success, reports the problems that led to this browser, if any.
 fn try_launch(browser: &Browser, target: &Target, problems: &mut Vec<String>, config: &Config) -> bool {
-    match browsers::launch(browser, target.uri()) {
+    match browsers::launch(browser, target.uri(), config.language) {
         Ok(()) => {
             if !problems.is_empty() {
                 let title = fill(tr(config.language, Msg::OpenedElsewhere), &[&browser.name]);

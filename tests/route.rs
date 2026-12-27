@@ -4,7 +4,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Command, Output};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tempfile::TempDir;
 
 struct Sandbox {
@@ -45,7 +45,12 @@ impl Sandbox {
     }
 
     fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_urlrouter"))
+        self.command(args).output().unwrap()
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_urlrouter"));
+        command
             .args(args)
             .current_dir(self.dir.path())
             .env("HOME", self.dir.path())
@@ -56,8 +61,8 @@ impl Sandbox {
             .env("XDG_ACTIVATION_TOKEN", "test-token")
             .env("DESKTOP_STARTUP_ID", "test-id")
             .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
-            .output()
-            .unwrap()
+            .env_remove("URLROUTER_HOPS");
+        command
     }
 
     /// Browsers start asynchronously, so wait for the expected number of launches.
@@ -228,4 +233,40 @@ fn focus_token_reaches_the_browser() {
         assert!(env.contains("XDG_ACTIVATION_TOKEN=test-token"), "{link}");
         assert!(env.contains("DESKTOP_STARTUP_ID=test-id"), "{link}");
     }
+}
+
+#[test]
+fn link_never_reaches_a_shell() {
+    let s = Sandbox::new(&["a"], &RULES.replace("FAKE custom --flag %u", "sh -c 'FAKE custom %u'"));
+    let link = "https://own.com/$(touch${IFS}PWNED)";
+    let out = s.run(&[link]);
+    assert_eq!(s.log(1), [format!("a {link}")]);
+    assert!(!s.path("PWNED").exists());
+    assert!(stderr(&out).contains("sh -c"), "{}", stderr(&out));
+}
+
+/// A wrapper script hides the way back to URL Router from the settings window.
+#[test]
+fn link_that_keeps_coming_back_is_stopped() {
+    let s = Sandbox::new(&[], "default_browser = 'custom-1'\n[[browser]]\nid = 'custom-1'\nname = 'Loop'\ncommand = 'FAKE'");
+    // Gives up by itself after 10 rounds, in case the router does not.
+    let script = format!(
+        "#!/bin/sh\necho hop >> '{log}'\n[ $(wc -l < '{log}') -ge 10 ] && exit\n'{router}' \"$1\" 2> '{errors}' || echo stopped >> '{log}'\n",
+        log = s.path("log").display(),
+        router = env!("CARGO_BIN_EXE_urlrouter"),
+        errors = s.path("errors").display(),
+    );
+    fs::write(s.fake(), script).unwrap();
+    s.run(&["https://x.com/"]);
+    assert_eq!(s.log(4), ["hop", "hop", "hop", "stopped"]);
+    assert!(fs::read_to_string(s.path("errors")).unwrap().contains("https://x.com/"));
+}
+
+/// Programs started by a browser inherit its environment for days.
+#[test]
+fn old_hops_do_not_stop_a_link() {
+    let s = Sandbox::new(&["a"], RULES);
+    let hour_ago = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() - 3600;
+    s.command(&["https://x.com/"]).env("URLROUTER_HOPS", format!("9 {hour_ago}")).output().unwrap();
+    assert_eq!(s.log(1), ["a https://x.com/"]);
 }
