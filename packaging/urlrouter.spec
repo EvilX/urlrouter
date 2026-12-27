@@ -3,7 +3,7 @@
 %global app_id dev.urlrouter.UrlRouter
 
 Name:           urlrouter
-Version:        1.0.1
+Version:        1.0.2
 Release:        1%{?dist}
 Summary:        Opens each link in the browser your rules choose
 License:        Apache-2.0
@@ -69,6 +69,9 @@ cargo test --release --offline --locked
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 
 %changelog
+* Sun Dec 27 2026 Leonid Nasedkin <leonidnasedkin@gmail.com> - 1.0.2-1
+- Add a switch for starting at login, on by default
+
 * Sun Dec 27 2026 Leonid Nasedkin <leonidnasedkin@gmail.com> - 1.0.1-1
 - Make the icon visible on dark panels outside GNOME
 - Add Quit to the menus of the icon and the window
