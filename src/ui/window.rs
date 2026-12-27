@@ -204,6 +204,8 @@ fn add_actions(ctx: &Ctx) {
                 .application_name("URL Router")
                 .application_icon(APP_ID)
                 .version(env!("CARGO_PKG_VERSION"))
+                .developer_name("© 2026 Leonid Nasedkin")
+                .copyright("© 2026 Leonid Nasedkin")
                 .comments(ctx.tr(Msg::AboutText))
                 .website("https://github.com/EvilX/urlrouter")
                 .build()
