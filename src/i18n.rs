@@ -71,8 +71,10 @@ messages! {
     Name: "Name", "Название";
 
     // Top bar icon
-    ShowTray: "Show Icon in Top Bar", "Показывать значок в верхней панели";
+    ShowInTopBar: "Show Icon in Top Bar", "Показывать значок в верхней панели";
+    ShowInTray: "Show Icon in System Tray", "Показывать значок в системном трее";
     ControlPanel: "Control Panel", "Панель управления";
+    Quit: "Quit", "Выход";
     DidNotStart: "{} did not start", "Не удалось запустить {}";
 
     // Browsers

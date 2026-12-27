@@ -10,6 +10,7 @@ use gio::glib::{self, Variant, variant::ObjectPath};
 use gio::prelude::*;
 use menu::Menu;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::rc::Rc;
@@ -74,6 +75,23 @@ pub fn spawn() -> std::io::Result<()> {
     let mut command = Command::new(std::env::current_exe()?);
     command.arg("--tray");
     browsers::spawn_detached(command)
+}
+
+/// Closes the icon, if there is one, until the next start.
+pub fn stop() {
+    let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else { return };
+    // Fails when there is no icon, which is just as good.
+    let _ = bus.call_sync(
+        Some(NAME),
+        CONTROL_PATH,
+        "dev.urlrouter.Tray",
+        "Quit",
+        None,
+        None,
+        gio::DBusCallFlags::NO_AUTO_START,
+        1000,
+        gio::Cancellable::NONE,
+    );
 }
 
 struct Tray {
@@ -224,8 +242,9 @@ impl Tray {
         if !config.tray {
             self.main_loop.quit();
         }
+        let text = |msg| tr(config.language, msg);
         let changed =
-            self.menu.borrow_mut().update(browsers::all(&config), tr(config.language, Msg::ControlPanel));
+            self.menu.borrow_mut().update(browsers::all(&config), text(Msg::ControlPanel), text(Msg::Quit));
         if changed {
             let revision = self.revision.borrow().wrapping_add(1);
             self.revision.replace(revision);
@@ -313,8 +332,30 @@ impl Tray {
         Some(Some(reply))
     }
 
+    /// Closes the settings window too, if it is open. The settings stay as they
+    /// are, so the icon comes back at the next login.
+    fn quit_with_window(&self) {
+        self.bus.call(
+            Some(APP_ID),
+            &format!("/{}", APP_ID.replace('.', "/")),
+            "org.gtk.Actions",
+            "Activate",
+            Some(&("quit", Vec::<Variant>::new(), HashMap::<String, Variant>::new()).to_variant()),
+            None,
+            gio::DBusCallFlags::NO_AUTO_START,
+            -1,
+            gio::Cancellable::NONE,
+            |_| (),
+        );
+        self.main_loop.quit();
+    }
+
     fn event(&self, id: i32, event: &str) {
         if event != "clicked" {
+            return;
+        }
+        if id == menu::QUIT {
+            self.quit_with_window();
             return;
         }
         let browser = self.menu.borrow().browser(id).cloned();
@@ -339,17 +380,57 @@ fn item_property(name: &str) -> Variant {
         "Id" => "urlrouter".to_variant(),
         "Title" => "URL Router".to_variant(),
         "Status" => "Active".to_variant(),
-        "IconName" => format!("{APP_ID}-symbolic").to_variant(),
-        "IconThemePath" => icon_theme_path().to_variant(),
+        "IconName" => icon_name(&current_desktop()).to_variant(),
+        "IconThemePath" => icon_theme_path(&current_desktop()).to_variant(),
         "ItemIsMenu" => true.to_variant(),
         _ => ObjectPath::try_from(MENU_PATH.to_string()).expect("a valid path").to_variant(),
     }
 }
 
-/// GNOME Shell may not know the icons of the user's own folder yet, so that
+/// GNOME paints a symbolic icon to suit the top bar. Other desktops may leave it
+/// dark on a dark panel, so they get the colored one.
+fn icon_name(desktop: &str) -> String {
+    if is_gnome(desktop) { format!("{APP_ID}-symbolic") } else { APP_ID.to_string() }
+}
+
+/// What the settings call the place where the icon appears.
+pub fn switch_label(desktop: &str) -> Msg {
+    if is_gnome(desktop) { Msg::ShowInTopBar } else { Msg::ShowInTray }
+}
+
+/// Reads `XDG_CURRENT_DESKTOP`, a list such as `ubuntu:GNOME`.
+fn is_gnome(desktop: &str) -> bool {
+    desktop.split(':').any(|name| name.eq_ignore_ascii_case("GNOME"))
+}
+
+pub fn current_desktop() -> String {
+    std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default()
+}
+
+/// The desktop may not know the icons of the user's own folder yet, so that
 /// folder is named, but only when `install.sh` has put the icon there.
-fn icon_theme_path() -> String {
+fn icon_theme_path(desktop: &str) -> String {
     let icons = glib::user_data_dir().join("icons");
-    let icon = icons.join("hicolor/symbolic/apps").join(format!("{APP_ID}-symbolic.svg"));
+    let folder = if is_gnome(desktop) { "symbolic" } else { "scalable" };
+    let icon = icons.join("hicolor").join(folder).join("apps").join(format!("{}.svg", icon_name(desktop)));
     if icon.exists() { icons.to_string_lossy().into_owned() } else { String::new() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_gnome_gets_the_symbolic_icon_and_the_top_bar_label() {
+        let symbolic = "dev.urlrouter.UrlRouter-symbolic";
+        let colored = "dev.urlrouter.UrlRouter";
+        for desktop in ["GNOME", "ubuntu:GNOME", "GNOME-Classic:GNOME"] {
+            assert_eq!(icon_name(desktop), symbolic, "{desktop}");
+            assert_eq!(switch_label(desktop), Msg::ShowInTopBar, "{desktop}");
+        }
+        for desktop in ["KDE", "XFCE", "LXQt", "X-Cinnamon", "sway", ""] {
+            assert_eq!(icon_name(desktop), colored, "{desktop}");
+            assert_eq!(switch_label(desktop), Msg::ShowInTray, "{desktop}");
+        }
+    }
 }

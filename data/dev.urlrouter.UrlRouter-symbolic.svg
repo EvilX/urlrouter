@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-  <g fill="#222222">
+  <!-- Plasma puts its own text color into this style sheet; GTK recolors the shapes itself. -->
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color: #222222; }</style>
+  <g class="ColorScheme-Text" fill="currentColor">
     <circle cx="2.7" cy="8" r="2.2"/>
     <path d="M3.00 8.95L4.41 8.80L5.55 8.35L6.40 7.69L6.98 6.93L7.41 6.21L7.76 5.59L8.12 5.11L8.52 4.78L9.09 4.55L10.00 4.45L10.00 4.45L12.00 4.45L12.00 2.55L10.00 2.55L10.00 2.55L8.63 2.70L7.53 3.16L6.72 3.83L6.16 4.58L5.74 5.29L5.39 5.90L5.02 6.37L4.59 6.71L3.98 6.95L3.00 7.05z"/>
     <path d="M11.2 0.5L15.4 3.5L11.2 6.5z"/>

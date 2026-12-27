@@ -6,7 +6,7 @@ mod rule_dialog;
 mod rules_page;
 mod window;
 
-use crate::APP_ID;
+use crate::{APP_ID, tray};
 use crate::config::{ConfigError, Language};
 use crate::i18n::{Msg, fill, tr};
 use crate::state::State;
@@ -21,6 +21,18 @@ pub fn run() -> ExitCode {
         Some(window) => window.present(),
         None => window::open(app),
     });
+    // The icon's menu activates this one over the bus.
+    let quit = gtk::gio::SimpleAction::new("quit", None);
+    quit.connect_activate({
+        let app = app.downgrade();
+        move |_, _| {
+            tray::stop();
+            if let Some(app) = app.upgrade() {
+                app.quit();
+            }
+        }
+    });
+    app.add_action(&quit);
     ExitCode::from(app.run_with_args::<&str>(&[]).get())
 }
 

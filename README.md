@@ -61,8 +61,8 @@ clicked inside a browser stays in that browser.
 ## Top bar icon
 
 The icon opens a menu that starts any of your browsers or opens the settings
-window. It appears at login; turn it off with **Show Icon in Top Bar** in the
-menu of the settings window. GNOME needs the
+window. It appears at login; turn it off with **Show Icon in System Tray** (on
+GNOME, **Show Icon in Top Bar**) in the menu of the settings window. GNOME needs the
 [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/)
 to show such icons. Links are routed with or without the icon.
 

@@ -15,6 +15,13 @@ const WATCHER: &str = r#"<node><interface name="org.kde.StatusNotifierWatcher">
   <method name="RegisterStatusNotifierItem"><arg type="s" direction="in"/></method>
 </interface></node>"#;
 
+/// What GTK applications offer on the bus.
+const ACTIONS: &str = r#"<node><interface name="org.gtk.Actions">
+  <method name="Activate">
+    <arg type="s" direction="in"/><arg type="av" direction="in"/><arg type="a{sv}" direction="in"/>
+  </method>
+</interface></node>"#;
+
 struct Kill(Child);
 impl Drop for Kill {
     fn drop(&mut self) {
@@ -99,6 +106,7 @@ fn icon_menu_works_and_follows_the_settings() {
             .env("XDG_CONFIG_DIRS", path("none"))
             .env("DBUS_SESSION_BUS_ADDRESS", address)
             .env("GIO_USE_VFS", "local")
+            .env("XDG_CURRENT_DESKTOP", "KDE")
             .spawn()
             .unwrap()
     };
@@ -134,7 +142,7 @@ fn icon_menu_works_and_follows_the_settings() {
         let value = call("/StatusNotifierItem", "org.freedesktop.DBus.Properties", "Get", args).unwrap();
         value.child_value(0).as_variant().unwrap()
     };
-    assert_eq!(property("IconName").str(), Some("dev.urlrouter.UrlRouter-symbolic"));
+    assert_eq!(property("IconName").str(), Some("dev.urlrouter.UrlRouter"));
     // Installed from a package, the icon is where the top bar looks anyway;
     // naming another folder would hide it.
     assert_eq!(property("IconThemePath").str(), Some(""));
@@ -154,7 +162,7 @@ fn icon_menu_works_and_follows_the_settings() {
             .collect()
     };
     let labels = || items().into_iter().map(|(_, label)| label).collect::<Vec<_>>();
-    assert_eq!(labels(), ["Alpha", "Mine", "", "Control Panel"]);
+    assert_eq!(labels(), ["Alpha", "Mine", "", "Control Panel", "Quit"]);
 
     // A click only starts the browser: no link, no change to the settings.
     for (id, _) in items().into_iter().take(2) {
@@ -173,10 +181,10 @@ fn icon_menu_works_and_follows_the_settings() {
 
     // Settings changes show up; a damaged file keeps the last good menu.
     fs::write(&settings, "language = 'ru'").unwrap();
-    wait_for("translation", || (labels() == ["Alpha", "", "Панель управления"]).then_some(()));
+    wait_for("translation", || (labels() == ["Alpha", "", "Панель управления", "Выход"]).then_some(()));
     fs::write(&settings, "rule = [").unwrap();
     std::thread::sleep(Duration::from_millis(300));
-    assert_eq!(labels(), ["Alpha", "", "Панель управления"]);
+    assert_eq!(labels(), ["Alpha", "", "Панель управления", "Выход"]);
 
     // The top bar restarts, for example after the screen was locked.
     gio::bus_unown_name(owner);
@@ -204,6 +212,40 @@ fn icon_menu_works_and_follows_the_settings() {
         call("/dev/urlrouter/Tray", "dev.urlrouter.Tray", "Quit", args).ok()
     });
     assert!(wait_for("exit after Quit", || tray.0.try_wait().unwrap()).success());
+
+    // Quit in the menu closes the settings window as well.
+    let activated: Rc<RefCell<Vec<String>>> = Rc::default();
+    let node = gio::DBusNodeInfo::for_xml(ACTIONS).unwrap();
+    bus.register_object("/dev/urlrouter/UrlRouter", &node.lookup_interface("org.gtk.Actions").unwrap())
+        .method_call({
+            let activated = activated.clone();
+            move |_, _, _, _, _, args, invocation| {
+                activated.borrow_mut().push(args.child_value(0).get().unwrap());
+                invocation.return_value(None);
+            }
+        })
+        .build()
+        .unwrap();
+    let window = gio::bus_own_name_on_connection(
+        &bus,
+        "dev.urlrouter.UrlRouter",
+        gio::BusNameOwnerFlags::NONE,
+        |_, _| (),
+        |_, _| (),
+    );
+    let mut tray = Kill(start());
+    wait_for("Quit in the menu", || {
+        let args = (0i32, -1i32, Vec::<String>::new()).to_variant();
+        call(&menu_path, "com.canonical.dbusmenu", "GetLayout", args).ok()
+    });
+    let (quit, _) = items().into_iter().find(|(_, label)| label == "Quit").unwrap();
+    let args = (quit, "clicked", 0i32.to_variant(), 0u32).to_variant();
+    call(&menu_path, "com.canonical.dbusmenu", "Event", args).unwrap();
+    assert!(wait_for("exit from the menu", || tray.0.try_wait().unwrap()).success());
+    wait_for("window told to quit", || (*activated.borrow() == ["quit"]).then_some(()));
+    // The icon comes back at the next login.
+    assert_eq!(fs::read_to_string(&settings).unwrap(), "");
+    gio::bus_unown_name(window);
 
     // Logging out ends the bus first; the icon must not crash on that.
     let mut tray = Kill(start());

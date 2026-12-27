@@ -8,12 +8,14 @@ use std::collections::HashMap;
 pub const ROOT: i32 = 0;
 pub const CONTROL_PANEL: i32 = 1;
 const SEPARATOR: i32 = 2;
+pub const QUIT: i32 = 3;
 const FIRST_BROWSER: i32 = 10;
 
 #[derive(Default)]
 pub struct Menu {
     browsers: Vec<Browser>,
     control_panel: String,
+    quit: String,
     /// Ids are never given to another browser, so a click on a menu that has
     /// just changed still starts the browser it was aimed at.
     ids: HashMap<String, i32>,
@@ -21,8 +23,8 @@ pub struct Menu {
 
 impl Menu {
     /// Returns whether anything changed.
-    pub fn update(&mut self, browsers: Vec<Browser>, control_panel: &str) -> bool {
-        if self.browsers == browsers && self.control_panel == control_panel {
+    pub fn update(&mut self, browsers: Vec<Browser>, control_panel: &str, quit: &str) -> bool {
+        if self.browsers == browsers && self.control_panel == control_panel && self.quit == quit {
             return false;
         }
         for browser in &browsers {
@@ -31,6 +33,7 @@ impl Menu {
         }
         self.browsers = browsers;
         self.control_panel = control_panel.to_string();
+        self.quit = quit.to_string();
         true
     }
 
@@ -45,6 +48,7 @@ impl Menu {
             items.push(SEPARATOR);
         }
         items.push(CONTROL_PANEL);
+        items.push(QUIT);
         items
     }
 
@@ -59,6 +63,7 @@ impl Menu {
             ROOT => set("children-display", "submenu".to_variant()),
             SEPARATOR => set("type", "separator".to_variant()),
             CONTROL_PANEL => set("label", label(&self.control_panel)),
+            QUIT => set("label", label(&self.quit)),
             _ => {
                 if let Some(browser) = self.browser(id) {
                     set("label", label(&browser.name));
@@ -101,7 +106,7 @@ mod tests {
 
     fn menu(ids: &[&str]) -> Menu {
         let mut menu = Menu::default();
-        menu.update(ids.iter().map(|id| browser(id)).collect(), "Panel");
+        menu.update(ids.iter().map(|id| browser(id)).collect(), "Panel", "Quit");
         menu
     }
 
@@ -110,10 +115,10 @@ mod tests {
     }
 
     #[test]
-    fn browsers_then_separator_then_control_panel() {
+    fn browsers_then_separator_then_control_panel_and_quit() {
         let menu = menu(&["a", "b"]);
         let items = menu.items();
-        assert_eq!(items.len(), 4);
+        assert_eq!(items.len(), 5);
         // An underscore would mark a keyboard shortcut, so it is doubled.
         assert_eq!(text(&menu, items[0], "label").unwrap(), "Name__a");
         assert_eq!(text(&menu, items[0], "icon-name").unwrap(), "icon-a");
@@ -121,23 +126,25 @@ mod tests {
         assert_eq!(text(&menu, items[2], "type").unwrap(), "separator");
         assert_eq!(items[3], CONTROL_PANEL);
         assert_eq!(text(&menu, items[3], "label").unwrap(), "Panel");
+        assert_eq!(items[4], QUIT);
+        assert_eq!(text(&menu, items[4], "label").unwrap(), "Quit");
         assert_eq!(menu.layout(0).type_().as_str(), "(ia{sv}av)");
-        assert_eq!(menu.layout(0).child_value(2).n_children(), 4);
+        assert_eq!(menu.layout(0).child_value(2).n_children(), 5);
     }
 
     #[test]
     fn no_browsers_means_no_separator() {
-        assert_eq!(menu(&[]).items(), [CONTROL_PANEL]);
+        assert_eq!(menu(&[]).items(), [CONTROL_PANEL, QUIT]);
     }
 
     #[test]
     fn ids_stay_with_their_browser() {
         let mut menu = menu(&["a", "b"]);
         let b = menu.items()[1];
-        assert!(menu.update(vec![browser("c"), browser("b")], "Panel"));
+        assert!(menu.update(vec![browser("c"), browser("b")], "Panel", "Quit"));
         assert_eq!(menu.items()[1], b);
         assert_ne!(menu.items()[0], b);
-        assert!(!menu.update(vec![browser("c"), browser("b")], "Panel"));
-        assert!(menu.update(vec![browser("c"), browser("b")], "Панель"));
+        assert!(!menu.update(vec![browser("c"), browser("b")], "Panel", "Quit"));
+        assert!(menu.update(vec![browser("c"), browser("b")], "Панель", "Выход"));
     }
 }

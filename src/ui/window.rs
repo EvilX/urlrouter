@@ -229,9 +229,10 @@ fn menu(ctx: &Ctx) -> gio::Menu {
     let menu = gio::Menu::new();
     menu.append_section(Some(ctx.tr(Msg::LanguageMenu)), &languages);
     let rest = gio::Menu::new();
-    rest.append(Some(ctx.tr(Msg::ShowTray)), Some("win.show-tray"));
+    rest.append(Some(ctx.tr(tray::switch_label(&tray::current_desktop()))), Some("win.show-tray"));
     rest.append(Some(ctx.tr(Msg::RestoreSystemBrowser)), Some("win.restore-system-browser"));
     rest.append(Some(ctx.tr(Msg::About)), Some("win.about"));
+    rest.append(Some(ctx.tr(Msg::Quit)), Some("app.quit"));
     menu.append_section(None, &rest);
     menu
 }
