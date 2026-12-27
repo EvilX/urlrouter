@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.urlrouter.UrlRouter</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>URL Router</name>
+  <developer id="io.github.evilx">
+    <name>Leonid Nasedkin</name>
+  </developer>
+  <summary>Open each link in the browser your rules choose</summary>
+  <summary xml:lang="ru">Открывает каждую ссылку в браузере, выбранном по правилам</summary>
+  <description>
+    <p>
+      URL Router takes the place of the system browser and passes each link on to the
+      browser that your rules choose: work sites to one, everything else to another.
+    </p>
+    <p xml:lang="ru">
+      URL Router становится системным браузером и передаёт каждую ссылку тому браузеру,
+      который выбран по вашим правилам: рабочие сайты в один, остальное в другой.
+    </p>
+    <ul>
+      <li>Rules by site, subdomain, section of a site or regular expression</li>
+      <li xml:lang="ru">Правила по сайту, поддоменам, разделу сайта или регулярному выражению</li>
+      <li>Your own browser commands, for example with a separate profile</li>
+      <li xml:lang="ru">Свои команды запуска браузеров, например с отдельным профилем</li>
+      <li>An icon in the top bar to start any browser</li>
+      <li xml:lang="ru">Значок в верхней панели для запуска любого браузера</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">dev.urlrouter.UrlRouter.desktop</launchable>
+  <url type="homepage">https://evilx.github.io/urlrouter/</url>
+  <url type="bugtracker">https://github.com/EvilX/urlrouter/issues</url>
+  <url type="vcs-browser">https://github.com/EvilX/urlrouter</url>
+  <provides>
+    <binary>urlrouter</binary>
+  </provides>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-27">
+      <description>
+        <p>First release.</p>
+        <p xml:lang="ru">Первый выпуск.</p>
+      </description>
+    </release>
+  </releases>
+</component>

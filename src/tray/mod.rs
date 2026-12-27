@@ -340,9 +340,16 @@ fn item_property(name: &str) -> Variant {
         "Title" => "URL Router".to_variant(),
         "Status" => "Active".to_variant(),
         "IconName" => format!("{APP_ID}-symbolic").to_variant(),
-        // Just installed icons are not yet known to a running GNOME Shell.
-        "IconThemePath" => glib::user_data_dir().join("icons").to_string_lossy().to_variant(),
+        "IconThemePath" => icon_theme_path().to_variant(),
         "ItemIsMenu" => true.to_variant(),
         _ => ObjectPath::try_from(MENU_PATH.to_string()).expect("a valid path").to_variant(),
     }
+}
+
+/// GNOME Shell may not know the icons of the user's own folder yet, so that
+/// folder is named, but only when `install.sh` has put the icon there.
+fn icon_theme_path() -> String {
+    let icons = glib::user_data_dir().join("icons");
+    let icon = icons.join("hicolor/symbolic/apps").join(format!("{APP_ID}-symbolic.svg"));
+    if icon.exists() { icons.to_string_lossy().into_owned() } else { String::new() }
 }

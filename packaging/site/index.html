@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>URL Router</title>
+<meta name="description" content="Opens each link in the browser your rules choose. For Linux.">
+<link rel="icon" href="icon.svg">
+<style>
+  :root { color-scheme: light dark; --accent: #1c71d8; --card: #f3f4f6; }
+  @media (prefers-color-scheme: dark) { :root { --accent: #78aeed; --card: #2a2a2e; } }
+  body { font: 17px/1.55 system-ui, sans-serif; max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem; }
+  header { display: flex; gap: 1.25rem; align-items: center; margin-bottom: 2rem; }
+  header img { width: 88px; height: 88px; }
+  h1 { margin: 0; line-height: 1.2; }
+  header p { margin: .25rem 0 0; }
+  h2 { margin-top: 2.25rem; }
+  a { color: var(--accent); }
+  pre { background: var(--card); padding: 1rem; border-radius: 10px; overflow-x: auto; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.svg" alt="">
+  <div>
+    <h1>URL Router</h1>
+    <p>Opens each link in the browser your rules choose.</p>
+  </div>
+</header>
+
+<p>Work sites in one browser, everything else in another. Rules match a site, its
+subdomains, a section of it or a regular expression. An icon in the top bar starts any
+of your browsers. The interface is in English and Russian.</p>
+
+<h2>Fedora 45</h2>
+<p>x86_64 and aarch64</p>
+<pre><code>sudo dnf config-manager addrepo --from-repofile=@URL@/urlrouter.repo
+sudo dnf install urlrouter</code></pre>
+
+<h2>Ubuntu 24.04 and 26.04</h2>
+<p>amd64 and arm64</p>
+<pre><code>sudo install -d /etc/apt/keyrings
+curl -fsSL @URL@/key.gpg | sudo tee /etc/apt/keyrings/urlrouter.gpg &gt; /dev/null
+echo "deb [signed-by=/etc/apt/keyrings/urlrouter.gpg] @URL@/deb $(. /etc/os-release &amp;&amp; echo $VERSION_CODENAME) main" \
+  | sudo tee /etc/apt/sources.list.d/urlrouter.list
+sudo apt update &amp;&amp; sudo apt install urlrouter</code></pre>
+
+<p>Then open <b>URL Router</b> and press <b>Set as System Browser</b>.</p>
+
+<p><a href="https://github.com/EvilX/urlrouter">Source code and documentation</a> ·
+<a href="https://github.com/EvilX/urlrouter/releases/latest">Latest release</a></p>
+</body>
+</html>

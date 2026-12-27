@@ -27,7 +27,7 @@ pub fn check_patterns(text: &str) -> Vec<(usize, PatternError)> {
 struct List {
     group: adw::PreferencesGroup,
     empty: adw::ActionRow,
-    add: adw::ButtonRow,
+    add: adw::ActionRow,
     rows: RefCell<Vec<adw::ActionRow>>,
     shown: RefCell<Option<(Vec<Rule>, Vec<Browser>)>>,
 }
@@ -39,10 +39,7 @@ pub fn build(ctx: &Ctx) -> gtk::Widget {
             .description(ctx.tr(Msg::RulesHint))
             .build(),
         empty: adw::ActionRow::builder().title(ctx.tr(Msg::NoRules)).build(),
-        add: adw::ButtonRow::builder()
-            .title(ctx.tr(Msg::AddRule))
-            .start_icon_name("list-add-symbolic")
-            .build(),
+        add: super::add_row(ctx.tr(Msg::AddRule)),
         rows: RefCell::default(),
         shown: RefCell::default(),
     });

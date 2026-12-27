@@ -10,10 +10,7 @@ pub fn build(ctx: &Ctx) -> gtk::Widget {
         .title(ctx.tr(Msg::Browsers))
         .description(ctx.tr(Msg::BrowsersHint))
         .build();
-    let add = adw::ButtonRow::builder()
-        .title(ctx.tr(Msg::AddBrowser))
-        .start_icon_name("list-add-symbolic")
-        .build();
+    let add = super::add_row(ctx.tr(Msg::AddBrowser));
     add.connect_activated({
         let ctx = ctx.clone();
         move |_| browser_dialog::present(&ctx, None)

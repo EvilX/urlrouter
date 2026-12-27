@@ -135,6 +135,9 @@ fn icon_menu_works_and_follows_the_settings() {
         value.child_value(0).as_variant().unwrap()
     };
     assert_eq!(property("IconName").str(), Some("dev.urlrouter.UrlRouter-symbolic"));
+    // Installed from a package, the icon is where the top bar looks anyway;
+    // naming another folder would hide it.
+    assert_eq!(property("IconThemePath").str(), Some(""));
     let menu_path = property("Menu").str().unwrap().to_string();
 
     let items = || -> Vec<(i32, String)> {

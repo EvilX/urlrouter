@@ -1,0 +1,253 @@
+# Clippy and tests, then packages: RPM for Fedora 45 (x86_64, aarch64) and deb
+# for Ubuntu 24.04 and 26.04 (amd64, arm64), each built natively in a container
+# of its system.
+# On a v* tag the packages are attached to the GitHub release (job "release")
+# and added to the dnf and apt repositories on GitHub Pages (job "repo").
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Tests (Fedora 45)
+    runs-on: ubuntu-latest
+    container: fedora:45
+    steps:
+      # git comes before checkout, or actions/checkout downloads an archive without .git.
+      - name: System dependencies
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            git gcc cargo rust clippy dbus-daemon \
+            gtk4-devel libadwaita-devel
+
+      - uses: actions/checkout@v7
+
+      - name: Cargo cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: fedora45-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: fedora45-cargo-
+
+      - name: Clippy
+        run: cargo clippy --release --all-targets --locked -- -D warnings
+
+      - name: Tests
+        run: cargo test --release --locked
+
+  rpm:
+    name: RPM (Fedora 45, ${{ matrix.arch }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: fedora:45
+    steps:
+      - name: System dependencies
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            git gcc cargo rust rpm-build dbus-daemon \
+            gtk4-devel libadwaita-devel \
+            desktop-file-utils appstream
+
+      - uses: actions/checkout@v7
+
+      # The repository belongs to another user inside the container.
+      - name: Trust the repository folder
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Build the RPM
+        run: ./packaging/build-rpm.sh
+
+      # Checks the dependencies and that the program starts.
+      - name: Install
+        run: |
+          dnf install -y --setopt=install_weak_deps=False target/rpmbuild/RPMS/${{ matrix.arch }}/*.rpm
+          urlrouter --version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: urlrouter-fc45-${{ matrix.arch }}-rpm
+          path: target/rpmbuild/RPMS/${{ matrix.arch }}/*.rpm
+          if-no-files-found: error
+
+  deb:
+    name: DEB (Ubuntu ${{ matrix.ubuntu }}, ${{ matrix.arch }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['24.04', '26.04']
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:${{ matrix.ubuntu }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: System dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config dbus \
+            libgtk-4-dev libadwaita-1-dev \
+            dpkg-dev desktop-file-utils appstream
+
+      # Rust in Ubuntu is too old for the dependencies.
+      - name: Rust
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v7
+
+      - name: Cargo cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ubuntu${{ matrix.ubuntu }}-${{ matrix.arch }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ubuntu${{ matrix.ubuntu }}-${{ matrix.arch }}-cargo-
+
+      - name: Build the deb
+        run: ./packaging/build-deb.sh
+
+      # Checks the dependencies and that the program starts.
+      - name: Install
+        run: |
+          apt-get install -y --no-install-recommends ./target/deb/*.deb
+          urlrouter --version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: urlrouter-ubuntu${{ matrix.ubuntu }}-${{ matrix.arch }}-deb
+          path: target/deb/*.deb
+          if-no-files-found: error
+
+  release:
+    name: Release files
+    needs: [rpm, deb]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # Otherwise the release would hold files with another version in their names.
+      - name: The tag matches the versions in Cargo.toml and the spec
+        run: |
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          spec=$(sed -n 's/^Version: *//p' packaging/urlrouter.spec)
+          tag=${GITHUB_REF_NAME#v}
+          for version in "$cargo" "$spec"; do
+            case "$version" in
+              "$tag" | "$tag.0") ;;
+              *) echo "::error::Tag $GITHUB_REF_NAME does not match: Cargo.toml $cargo, spec $spec"; exit 1 ;;
+            esac
+          done
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+
+      # Adds to a release made by hand, or creates one when only the tag exists.
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber \
+            || gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --verify-tag
+
+  repo:
+    name: dnf and apt repositories (GitHub Pages)
+    # After "release", which has checked the tag.
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Two tags in a row must not overwrite gh-pages at the same time.
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends createrepo-c apt-utils gnupg rpm
+
+      # Secret GPG_PRIVATE_KEY: an ASCII-armored private key without a passphrase.
+      - name: Signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "::error::The GPG_PRIVATE_KEY secret is missing: nothing to sign the repositories with"; exit 1
+          fi
+          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+          echo "GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+
+      # Earlier packages live in gh-pages. Only a missing branch means a new site:
+      # any other failure must stop here, or it would erase the published packages.
+      - name: Current site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          if [ -n "$(git ls-remote --heads "$url" gh-pages)" ]; then
+            git clone --depth 1 --branch gh-pages "$url" site
+          else
+            git init -b gh-pages site
+            git -C site remote add origin "$url"
+          fi
+
+      - name: Build the repositories
+        run: ./packaging/build-repo.sh dist site
+
+      # Always a single commit, or removed packages would stay in the history
+      # and the repository would grow with every release.
+      - name: Publish to gh-pages
+        run: |
+          cd site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan publish
+          git add -A
+          git commit -q -m "Packages $GITHUB_REF_NAME"
+          git push --force origin publish:gh-pages

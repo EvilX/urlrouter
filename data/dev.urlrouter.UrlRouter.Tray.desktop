@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=URL Router
+Comment=Icon in the top bar
+Exec=urlrouter --tray
+Icon=dev.urlrouter.UrlRouter
+NoDisplay=true

@@ -131,6 +131,14 @@ fn browser_image(icon: &str) -> gtk::Image {
     image
 }
 
+/// The last row of a list, which adds to it. `adw::ButtonRow` would do, but
+/// Ubuntu 24.04 does not have it.
+fn add_row(title: &str) -> adw::ActionRow {
+    let row = adw::ActionRow::builder().title(title).activatable(true).build();
+    row.add_prefix(&gtk::Image::from_icon_name("list-add-symbolic"));
+    row
+}
+
 /// A dialog with Cancel and Save; Enter in an entry saves.
 fn form_dialog(ctx: &Ctx, title: Msg, content: &impl IsA<gtk::Widget>) -> (adw::Dialog, gtk::Button) {
     let cancel = gtk::Button::with_label(ctx.tr(Msg::Cancel));

@@ -2,15 +2,17 @@
 name = "urlrouter"
 version = "1.0.0"
 authors = ["Leonid Nasedkin"]
+license = "Apache-2.0"
+repository = "https://github.com/EvilX/urlrouter"
 edition = "2024"
 rust-version = "1.92"
 description = "Opens each link in the browser your rules choose"
 
 [dependencies]
-adw = { package = "libadwaita", version = "0.9", features = ["v1_6"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
 gio = "0.22"
 gio-unix = "0.22"
-gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 shell-words = "1"

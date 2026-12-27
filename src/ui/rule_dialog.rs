@@ -74,9 +74,9 @@ pub fn present(ctx: &Ctx, index: Option<usize>) {
     let (dialog, save) = super::form_dialog(ctx, title, &page);
 
     if let Some(index) = index {
-        let delete = adw::ButtonRow::builder().title(ctx.tr(Msg::DeleteRule)).build();
+        let delete = gtk::Button::with_label(ctx.tr(Msg::DeleteRule));
         delete.add_css_class("destructive-action");
-        delete.connect_activated({
+        delete.connect_clicked({
             let (ctx, dialog) = (ctx.clone(), dialog.clone());
             move |_| {
                 if ctx.apply(|s| s.delete_rule(index)).is_some() {
