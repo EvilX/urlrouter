@@ -55,7 +55,9 @@ fn add_rows(
     let mut first: Option<gtk::CheckButton> = None;
     let mut rows = Vec::new();
     for browser in browsers {
-        let row = adw::ActionRow::builder().use_markup(false).title(&browser.name).title_lines(1).build();
+        let row = adw::ActionRow::builder().use_markup(false).title_lines(1).build();
+        // Set last, once the row knows that this is not markup.
+        row.set_title(&browser.name);
         let is_default = default == Some(browser.id.as_str());
         let radio = gtk::CheckButton::builder().active(is_default).valign(gtk::Align::Center).build();
         radio.set_group(first.as_ref());

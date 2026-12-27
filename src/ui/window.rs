@@ -1,4 +1,4 @@
-use super::{Ctx, browsers_page};
+use super::{Ctx, browsers_page, rules_page};
 use crate::config::{self, ConfigError, Language};
 use crate::i18n::{Msg, tr};
 use crate::state::State;
@@ -64,6 +64,12 @@ fn build(ctx: &Ctx, page: &str) {
         Some("browsers"),
         ctx.tr(Msg::Browsers),
         "web-browser-symbolic",
+    );
+    stack.add_titled_with_icon(
+        &rules_page::build(ctx),
+        Some("rules"),
+        ctx.tr(Msg::Rules),
+        "view-list-symbolic",
     );
     stack.set_visible_child_name(page);
     ctx.0.pages.replace(stack.clone());

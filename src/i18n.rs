@@ -87,6 +87,28 @@ messages! {
     DeleteBrowserBody: "Rules that use this browser: {}. They will stay, but their links will open in the default browser.",
         "Правил с этим браузером: {}. Они останутся, но их ссылки будут открываться в браузере по умолчанию.";
     BrowserNotFound: "Browser not found", "Браузер не найден";
+
+    // Rules
+    RulesHint: "The first enabled rule that matches a link decides. Drag rules, or press Alt+↑ and Alt+↓, to reorder them.",
+        "Срабатывает первое включённое правило, подходящее к ссылке. Порядок меняется перетаскиванием или клавишами Alt+↑ и Alt+↓.";
+    NoRules: "No rules yet. Add one to open some links in another browser.",
+        "Правил пока нет. Добавьте правило, чтобы открывать часть ссылок в другом браузере.";
+    AddRule: "Add Rule", "Добавить правило";
+    EditRule: "Edit Rule", "Изменить правило";
+    DeleteRule: "Delete Rule", "Удалить правило";
+    Enabled: "Enabled", "Включено";
+    TestLink: "Test a link", "Проверить ссылку";
+    TestMatched: "Rule “{}” → {}", "Правило «{}» → {}";
+    TestDefault: "No rule matches → {}", "Ни одно правило не подходит → {}";
+    TestInvalid: "This is not a web link.", "Это не веб-ссылка.";
+    Patterns: "Links to match, one per line", "Подходящие ссылки, по одной на строку";
+    PatternsHint: "example.com — the site\n*.example.com — the site and its subdomains\ngithub.com/my-org/* — a section of the site\nre:^https://.*\\.pdf$ — regular expression",
+        "example.com — сайт\n*.example.com — сайт и его поддомены\ngithub.com/my-org/* — раздел сайта\nre:^https://.*\\.pdf$ — регулярное выражение";
+    PatternBadAddress: "Line {}: not a valid address", "Строка {}: некорректный адрес";
+    PatternBadRegex: "Line {}: not a valid regular expression",
+        "Строка {}: некорректное регулярное выражение";
+    Browser: "Browser", "Браузер";
+    ChooseBrowser: "Choose a browser", "Выберите браузер";
 }
 
 #[cfg(test)]

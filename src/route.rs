@@ -17,14 +17,8 @@ enum Target {
 
 impl Target {
     fn parse(arg: &str) -> Target {
-        if let Some(url) = web_url(arg) {
-            return Target::Web(url, arg.to_string());
-        }
-        if !std::path::Path::new(arg).exists() && looks_like_domain(arg) {
-            let full = format!("https://{arg}");
-            if let Some(url) = web_url(&full) {
-                return Target::Web(url, full);
-            }
+        if let Some((url, text)) = web_link(arg) {
+            return Target::Web(url, text);
         }
         Target::Other(gio::File::for_commandline_arg(arg).uri().to_string())
     }
@@ -34,6 +28,19 @@ impl Target {
             Target::Web(_, uri) | Target::Other(uri) => uri,
         }
     }
+}
+
+/// Reads a web link; `example.com/x` counts as `https://example.com/x` unless
+/// a file has that name. Also returns the link's full text.
+pub fn web_link(text: &str) -> Option<(Url, String)> {
+    if let Some(url) = web_url(text) {
+        return Some((url, text.to_string()));
+    }
+    if std::path::Path::new(text).exists() || !looks_like_domain(text) {
+        return None;
+    }
+    let full = format!("https://{text}");
+    web_url(&full).map(|url| (url, full))
 }
 
 fn web_url(text: &str) -> Option<Url> {

@@ -2,6 +2,8 @@
 
 mod browser_dialog;
 mod browsers_page;
+mod rule_dialog;
+mod rules_page;
 mod window;
 
 use crate::APP_ID;
