@@ -1,4 +1,9 @@
-# URL Router
+# <img src="data/dev.urlrouter.UrlRouter.svg" width="48" height="48" align="center" alt=""> URL Router
+
+[Русский](README.ru.md) | **English**
+
+[![Latest release](https://img.shields.io/github/v/release/EvilX/urlrouter)](https://github.com/EvilX/urlrouter/releases/latest)
+[![Sponsor](https://img.shields.io/github/sponsors/EvilX?label=Sponsor&logo=GitHub)](https://github.com/sponsors/EvilX)
 
 Opens each link in the browser your rules choose. For Linux with GTK 4.
 
@@ -110,25 +115,8 @@ dnf and apt repositories on the `gh-pages` branch. This needs the repository
 secret `GPG_PRIVATE_KEY` (an ASCII-armored private key without a passphrase) and
 GitHub Pages serving the root of `gh-pages`.
 
-## По-русски
-
-Программа открывает каждую ссылку в браузере, выбранном по правилам. Запуск без
-аргументов открывает окно настроек, запуск со ссылкой сразу открывает её в
-нужном браузере.
-
-1. Установите пакет командами из раздела «Install» или соберите сами: `./install.sh`.
-2. Откройте **URL Router**. Русский язык включается в меню ☰ → Language.
-3. На вкладке «Браузеры» выберите браузер по умолчанию, на вкладке «Правила»
-   добавьте правила. Срабатывает первое подходящее.
-4. Нажмите «Сделать системным браузером».
-
-Через программу проходят только ссылки из других приложений. Клики внутри уже
-открытого браузера остаются в нём.
-
-Значок в верхней панели открывает меню: запуск любого браузера и панель
-управления. Он отключается в меню ☰ окна настроек. В GNOME для него нужно
-расширение AppIndicator.
-
 ## License
 
-Apache-2.0
+Copyright 2026 Leonid Nasedkin.
+
+Licensed under [Apache 2.0](LICENSE).
