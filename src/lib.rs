@@ -7,5 +7,6 @@ pub mod route;
 pub mod router;
 pub mod state;
 pub mod system;
+pub mod ui;
 
 pub const APP_ID: &str = "dev.urlrouter.UrlRouter";
