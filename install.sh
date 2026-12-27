@@ -65,7 +65,7 @@ cat > "$autostart" <<END
 Type=Application
 Name=URL Router
 Comment=Icon in the top bar
-Exec=$command --tray
+Exec=$command --autostart
 Icon=$id
 NoDisplay=true
 END

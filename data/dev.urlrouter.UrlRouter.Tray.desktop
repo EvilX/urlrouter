@@ -2,6 +2,6 @@
 Type=Application
 Name=URL Router
 Comment=Icon in the top bar
-Exec=urlrouter --tray
+Exec=urlrouter --autostart
 Icon=dev.urlrouter.UrlRouter
 NoDisplay=true

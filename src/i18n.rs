@@ -73,6 +73,7 @@ messages! {
     // Top bar icon
     ShowInTopBar: "Show Icon in Top Bar", "Показывать значок в верхней панели";
     ShowInTray: "Show Icon in System Tray", "Показывать значок в системном трее";
+    StartAtLogin: "Start at Login", "Запускать при входе в систему";
     ControlPanel: "Control Panel", "Панель управления";
     Quit: "Quit", "Выход";
     DidNotStart: "{} did not start", "Не удалось запустить {}";

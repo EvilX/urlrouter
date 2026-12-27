@@ -77,12 +77,17 @@ pub fn reload(ctx: &Ctx) {
     }
 }
 
-/// Brings the switch in the menu and the icon itself in line with the
+/// Brings the switches in the menu and the icon itself in line with the
 /// settings. The icon goes away by itself when it is turned off.
 fn show_tray(ctx: &Ctx) {
     let shown = ctx.read(|s| s.config.tray);
     if let Some(action) = ctx.window().lookup_action("show-tray").and_downcast::<gio::SimpleAction>() {
         action.set_state(&shown.to_variant());
+    }
+    if let Some(action) = ctx.window().lookup_action("autostart").and_downcast::<gio::SimpleAction>() {
+        action.set_state(&ctx.read(|s| s.config.autostart).to_variant());
+        // Only the icon starts at login.
+        action.set_enabled(shown);
     }
     if shown && let Err(e) = tray::spawn() {
         ctx.fail(&e.to_string());
@@ -179,6 +184,18 @@ fn add_actions(ctx: &Ctx) {
     });
     ctx.window().add_action(&show);
 
+    let autostart = gio::SimpleAction::new_stateful("autostart", None, &true.to_variant());
+    autostart.connect_activate({
+        let ctx = ctx.clone();
+        move |action, _| {
+            let enabled = !ctx.read(|s| s.config.autostart);
+            if ctx.apply(|s| s.set_autostart(enabled)).is_some() {
+                action.set_state(&enabled.to_variant());
+            }
+        }
+    });
+    ctx.window().add_action(&autostart);
+
     let restore = gio::SimpleAction::new("restore-system-browser", None);
     restore.connect_activate({
         let ctx = ctx.clone();
@@ -230,6 +247,7 @@ fn menu(ctx: &Ctx) -> gio::Menu {
     menu.append_section(Some(ctx.tr(Msg::LanguageMenu)), &languages);
     let rest = gio::Menu::new();
     rest.append(Some(ctx.tr(tray::switch_label(&tray::current_desktop()))), Some("win.show-tray"));
+    rest.append(Some(ctx.tr(Msg::StartAtLogin)), Some("win.autostart"));
     rest.append(Some(ctx.tr(Msg::RestoreSystemBrowser)), Some("win.restore-system-browser"));
     rest.append(Some(ctx.tr(Msg::About)), Some("win.about"));
     rest.append(Some(ctx.tr(Msg::Quit)), Some("app.quit"));

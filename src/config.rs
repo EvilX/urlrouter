@@ -46,6 +46,8 @@ pub struct Config {
     pub language: Language,
     /// Whether to show the icon in the top bar.
     pub tray: bool,
+    /// Whether the icon starts at login.
+    pub autostart: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_browser: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -61,6 +63,7 @@ impl Default for Config {
         Config {
             language: Language::default(),
             tray: true,
+            autostart: true,
             default_browser: None,
             previous_system_browser: None,
             browsers: Vec::new(),
@@ -152,6 +155,7 @@ browser = "com.microsoft.Edge.desktop"
         Config {
             language: Language::Ru,
             tray: true,
+            autostart: true,
             default_browser: Some("org.mozilla.firefox.desktop".into()),
             previous_system_browser: Some("org.mozilla.firefox.desktop".into()),
             browsers: vec![CustomBrowser {
@@ -236,5 +240,12 @@ browser = "com.microsoft.Edge.desktop"
         assert!(Config::default().tray);
         assert!(load_text("").unwrap().tray);
         assert!(!load_text("tray = false").unwrap().tray);
+    }
+
+    #[test]
+    fn starts_at_login_unless_turned_off() {
+        assert!(Config::default().autostart);
+        assert!(load_text("").unwrap().autostart);
+        assert!(!load_text("autostart = false").unwrap().autostart);
     }
 }

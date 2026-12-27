@@ -5,6 +5,7 @@ fn main() -> ExitCode {
     match args.as_slice() {
         [] => urlrouter::ui::run(),
         [option] if option == "--tray" => urlrouter::tray::run(),
+        [option] if option == "--autostart" => urlrouter::tray::run_at_login(),
         _ => urlrouter::route::run(&args),
     }
 }

@@ -96,9 +96,9 @@ fn icon_menu_works_and_follows_the_settings() {
         .build()
         .unwrap();
 
-    let start = || {
+    let start_with = |option: &str| {
         Command::new(env!("CARGO_BIN_EXE_urlrouter"))
-            .arg("--tray")
+            .arg(option)
             .env("HOME", dir.path())
             .env("XDG_CONFIG_HOME", path("config"))
             .env("XDG_DATA_HOME", path("data"))
@@ -110,6 +110,7 @@ fn icon_menu_works_and_follows_the_settings() {
             .spawn()
             .unwrap()
     };
+    let start = || start_with("--tray");
     let mut tray = Kill(start());
     // The top bar may come later than the icon.
     std::thread::sleep(Duration::from_millis(300));
@@ -204,9 +205,19 @@ fn icon_menu_works_and_follows_the_settings() {
     assert!(status.success());
     assert!(start().wait().unwrap().success());
 
-    // The installer stops it over the bus.
-    fs::write(&settings, "").unwrap();
+    // Without autostart nothing starts at login; the settings window still can.
+    fs::write(&settings, "autostart = false").unwrap();
+    assert!(wait_for("no start at login", || Kill(start_with("--autostart")).0.wait().ok()).success());
     let mut tray = Kill(start());
+    wait_for("start by hand", || {
+        let args = ().to_variant();
+        call("/dev/urlrouter/Tray", "dev.urlrouter.Tray", "Quit", args).ok()
+    });
+    assert!(wait_for("exit after Quit", || tray.0.try_wait().unwrap()).success());
+
+    // At login the icon starts by default. The installer stops it over the bus.
+    fs::write(&settings, "").unwrap();
+    let mut tray = Kill(start_with("--autostart"));
     wait_for("Quit", || {
         let args = ().to_variant();
         call("/dev/urlrouter/Tray", "dev.urlrouter.Tray", "Quit", args).ok()

@@ -93,6 +93,10 @@ impl State {
         self.change(|c| c.tray = shown)
     }
 
+    pub fn set_autostart(&mut self, enabled: bool) -> Result<()> {
+        self.change(|c| c.autostart = enabled)
+    }
+
     /// Adds a browser, or updates the one with the given id. Returns its id.
     pub fn save_browser(&mut self, id: Option<&str>, name: &str, command: &str, icon: &str) -> Result<String> {
         let id = id.map_or_else(|| self.new_browser_id(), String::from);

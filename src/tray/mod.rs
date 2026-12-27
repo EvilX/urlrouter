@@ -104,6 +104,12 @@ struct Tray {
     revision: RefCell<u32>,
 }
 
+/// What the desktop runs at login.
+pub fn run_at_login() -> ExitCode {
+    let config = Config::load(&config::default_path()).unwrap_or_default();
+    if config.autostart { run() } else { ExitCode::SUCCESS }
+}
+
 pub fn run() -> ExitCode {
     let config = Config::load(&config::default_path()).unwrap_or_default();
     if !config.tray {
