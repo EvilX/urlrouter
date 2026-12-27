@@ -40,12 +40,21 @@ command such as `google-chrome --profile-directory=Work %u`.
 Only links opened from other applications pass through URL Router. A link
 clicked inside a browser stays in that browser.
 
+## Top bar icon
+
+The icon opens a menu that starts any of your browsers or opens the settings
+window. It appears at login; turn it off with **Show Icon in Top Bar** in the
+menu of the settings window. GNOME needs the
+[AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/)
+to show such icons. Links are routed with or without the icon.
+
 ## Settings file
 
 `~/.config/urlrouter/config.toml`:
 
 ```toml
 language = "en"   # or "ru"
+tray = true       # the icon in the top bar
 default_browser = "org.mozilla.firefox.desktop"
 
 [[browser]]
@@ -78,3 +87,7 @@ are lost when the settings window saves the file.
 
 Через программу проходят только ссылки из других приложений. Клики внутри уже
 открытого браузера остаются в нём.
+
+Значок в верхней панели открывает меню: запуск любого браузера и панель
+управления. Он отключается в меню ☰ окна настроек. В GNOME для него нужно
+расширение AppIndicator.

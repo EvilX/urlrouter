@@ -39,11 +39,13 @@ fn enabled_by_default() -> bool {
     true
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 // Ignoring an unknown key, say a misspelled `[[rules]]`, would erase it on save.
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub language: Language,
+    /// Whether to show the icon in the top bar.
+    pub tray: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_browser: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -52,6 +54,19 @@ pub struct Config {
     pub browsers: Vec<CustomBrowser>,
     #[serde(rename = "rule", skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<Rule>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            language: Language::default(),
+            tray: true,
+            default_browser: None,
+            previous_system_browser: None,
+            browsers: Vec::new(),
+            rules: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -136,6 +151,7 @@ browser = "com.microsoft.Edge.desktop"
     fn example() -> Config {
         Config {
             language: Language::Ru,
+            tray: true,
             default_browser: Some("org.mozilla.firefox.desktop".into()),
             previous_system_browser: Some("org.mozilla.firefox.desktop".into()),
             browsers: vec![CustomBrowser {
@@ -213,5 +229,12 @@ browser = "com.microsoft.Edge.desktop"
         ] {
             assert!(matches!(load_text(text), Err(ConfigError::Parse(_))), "{text}");
         }
+    }
+
+    #[test]
+    fn tray_icon_is_on_unless_turned_off() {
+        assert!(Config::default().tray);
+        assert!(load_text("").unwrap().tray);
+        assert!(!load_text("tray = false").unwrap().tray);
     }
 }

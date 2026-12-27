@@ -2,7 +2,7 @@ use super::{Ctx, browsers_page, rules_page};
 use crate::config::{self, ConfigError, Language};
 use crate::i18n::{Msg, tr};
 use crate::state::State;
-use crate::{APP_ID, browsers, system};
+use crate::{APP_ID, browsers, system, tray};
 use adw::prelude::*;
 use gtk::{gio, glib};
 
@@ -32,6 +32,7 @@ fn start(state: State, window: &adw::ApplicationWindow, toasts: &adw::ToastOverl
     let ctx = Ctx::new(state, window, toasts);
     ensure_default_browser(&ctx);
     add_actions(&ctx);
+    show_tray(&ctx);
     build(&ctx, "browsers");
     // The system browser may have been changed in Settings meanwhile.
     let handler = window.connect_is_active_notify({
@@ -63,6 +64,7 @@ pub fn reload(ctx: &Ctx) {
             if let Some(action) = ctx.window().lookup_action("language").and_downcast::<gio::SimpleAction>() {
                 action.set_state(&language_code(ctx.language()).to_variant());
             }
+            show_tray(ctx);
             rebuild(ctx);
         }
         Err(e) => {
@@ -72,6 +74,18 @@ pub fn reload(ctx: &Ctx) {
             }
             ctx.0.toasts.set_child(Some(&damaged(&e, ctx.window(), &ctx.0.toasts)));
         }
+    }
+}
+
+/// Brings the switch in the menu and the icon itself in line with the
+/// settings. The icon goes away by itself when it is turned off.
+fn show_tray(ctx: &Ctx) {
+    let shown = ctx.read(|s| s.config.tray);
+    if let Some(action) = ctx.window().lookup_action("show-tray").and_downcast::<gio::SimpleAction>() {
+        action.set_state(&shown.to_variant());
+    }
+    if shown && let Err(e) = tray::spawn() {
+        ctx.fail(&e.to_string());
     }
 }
 
@@ -153,6 +167,18 @@ fn add_actions(ctx: &Ctx) {
     });
     ctx.window().add_action(&language);
 
+    let show = gio::SimpleAction::new_stateful("show-tray", None, &true.to_variant());
+    show.connect_activate({
+        let ctx = ctx.clone();
+        move |_, _| {
+            let shown = !ctx.read(|s| s.config.tray);
+            if ctx.apply(|s| s.set_tray(shown)).is_some() {
+                show_tray(&ctx);
+            }
+        }
+    });
+    ctx.window().add_action(&show);
+
     let restore = gio::SimpleAction::new("restore-system-browser", None);
     restore.connect_activate({
         let ctx = ctx.clone();
@@ -201,6 +227,7 @@ fn menu(ctx: &Ctx) -> gio::Menu {
     let menu = gio::Menu::new();
     menu.append_section(Some(ctx.tr(Msg::LanguageMenu)), &languages);
     let rest = gio::Menu::new();
+    rest.append(Some(ctx.tr(Msg::ShowTray)), Some("win.show-tray"));
     rest.append(Some(ctx.tr(Msg::RestoreSystemBrowser)), Some("win.restore-system-browser"));
     rest.append(Some(ctx.tr(Msg::About)), Some("win.about"));
     menu.append_section(None, &rest);

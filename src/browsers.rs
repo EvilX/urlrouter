@@ -69,6 +69,13 @@ pub fn build_argv(command: &str, url: &str) -> Result<Vec<String>, CommandError>
     Ok(argv)
 }
 
+/// The command without a link, to just start the browser.
+fn start_argv(command: &str) -> Result<Vec<String>, CommandError> {
+    let mut argv = parse_command(command)?;
+    argv.retain(|arg| !has_placeholder(arg));
+    Ok(argv)
+}
+
 fn own_desktop_id() -> String {
     format!("{APP_ID}.desktop")
 }
@@ -138,16 +145,25 @@ fn focus_tokens() -> Vec<(OsString, OsString)> {
         .collect()
 }
 
-/// Starts the browser and returns at once; it outlives this process.
+/// Opens the link and returns at once; the browser outlives this process.
 pub fn launch(browser: &Browser, url: &str) -> Result<(), String> {
+    run(browser, Some(url), &focus_tokens())
+}
+
+/// Starts the browser without a link.
+pub fn start(browser: &Browser) -> Result<(), String> {
+    run(browser, None, &[])
+}
+
+fn run(browser: &Browser, url: Option<&str>, tokens: &[(OsString, OsString)]) -> Result<(), String> {
     match &browser.kind {
         Kind::System => {
             let app = DesktopAppInfo::new(&browser.id).ok_or("not installed")?;
             let context = gio::AppLaunchContext::new();
-            for (name, value) in focus_tokens() {
+            for (name, value) in tokens {
                 context.setenv(name, value);
             }
-            app.launch_uris(&[url], Some(&context)).map_err(|e| e.to_string())?;
+            app.launch_uris(url.as_slice(), Some(&context)).map_err(|e| e.to_string())?;
             // A D-Bus activated browser gets its message asynchronously;
             // exiting before it is sent would lose the link.
             if let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
@@ -156,19 +172,29 @@ pub fn launch(browser: &Browser, url: &str) -> Result<(), String> {
             Ok(())
         }
         Kind::Custom { command } => {
-            let argv = build_argv(command, url).map_err(|e| format!("{e:?}"))?;
-            Command::new(&argv[0])
-                .args(&argv[1..])
-                .envs(focus_tokens())
-                .process_group(0)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .map(drop)
-                .map_err(|e| format!("{}: {e}", argv[0]))
+            let argv = match url {
+                Some(url) => build_argv(command, url),
+                None => start_argv(command),
+            }
+            .map_err(|e| format!("{e:?}"))?;
+            let mut command = Command::new(&argv[0]);
+            command.args(&argv[1..]).envs(tokens.iter().cloned());
+            spawn_detached(command).map_err(|e| format!("{}: {e}", argv[0]))
         }
     }
+}
+
+/// Starts a program that lives on by itself.
+pub fn spawn_detached(mut command: Command) -> std::io::Result<()> {
+    let mut child = command
+        .process_group(0)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    // Collects the exit status, or a long-lived parent would keep a zombie.
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
 
 #[cfg(test)]
@@ -219,5 +245,11 @@ mod tests {
     #[test]
     fn desktop_file_placeholder_is_understood() {
         assert_eq!(build_argv("chrome %U", "https://a/").unwrap(), ["chrome", "https://a/"]);
+    }
+
+    #[test]
+    fn starting_without_a_link_drops_the_placeholder() {
+        assert_eq!(start_argv("chrome --profile-directory=Work %u").unwrap(), ["chrome", "--profile-directory=Work"]);
+        assert_eq!(start_argv("app --url=%U -x").unwrap(), ["app", "-x"]);
     }
 }

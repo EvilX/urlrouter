@@ -70,6 +70,11 @@ messages! {
     Edit: "Edit", "Изменить";
     Name: "Name", "Название";
 
+    // Top bar icon
+    ShowTray: "Show Icon in Top Bar", "Показывать значок в верхней панели";
+    ControlPanel: "Control Panel", "Панель управления";
+    DidNotStart: "{} did not start", "Не удалось запустить {}";
+
     // Browsers
     BrowsersHint: "Links that match no rule open in the selected browser.",
         "Ссылки, не подошедшие ни под одно правило, открываются в выбранном браузере.";
