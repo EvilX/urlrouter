@@ -55,7 +55,7 @@ Architecture: $ARCH
 Maintainer: Leonid Nasedkin <leonidnasedkin@gmail.com>
 Installed-Size: $SIZE
 Depends: $DEPENDS, hicolor-icon-theme
-Recommends: gnome-shell-extension-appindicator
+Suggests: gnome-shell-extension-appindicator
 Section: web
 Priority: optional
 Homepage: https://github.com/EvilX/urlrouter
