@@ -1,0 +1,3 @@
+# Homebrew's pkg-config, when first in PATH, cannot see the system GTK.
+[env]
+PKG_CONFIG = "/usr/bin/pkg-config"
