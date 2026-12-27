@@ -40,6 +40,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.3" date="2026-12-27" urgency="high">
+      <description>
+        <p>Security fix: browser commands that put the link inside a shell script, such as sh -c 'firefox %u', are no longer accepted, because a link could run any command. Pass the link as an argument: sh -c 'firefox "$1"' sh %u. Links that keep coming back to URL Router are stopped, and rules also match sites written with a trailing dot.</p>
+        <p xml:lang="ru">Исправление безопасности: команды браузеров, где ссылка попадает внутрь скрипта оболочки, например sh -c 'firefox %u', больше не принимаются, потому что ссылка могла выполнить любую команду. Передавайте ссылку аргументом: sh -c 'firefox "$1"' sh %u. Ссылки, которые возвращаются в URL Router по кругу, останавливаются, а правила действуют и на сайты с точкой в конце домена.</p>
+      </description>
+    </release>
     <release version="1.0.2" date="2026-12-27">
       <description>
         <p>The menu of the settings window has a switch for starting at login.</p>
