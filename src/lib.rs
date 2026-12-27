@@ -1,6 +1,10 @@
 pub mod browsers;
 pub mod config;
+pub mod i18n;
+pub mod notify;
 pub mod pattern;
+pub mod route;
 pub mod router;
+pub mod system;
 
 pub const APP_ID: &str = "dev.urlrouter.UrlRouter";

@@ -1,0 +1,215 @@
+//! Runs the built program against fake browsers in a private XDG environment.
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::process::{Command, Output};
+use std::time::{Duration, Instant};
+use tempfile::TempDir;
+
+struct Sandbox {
+    dir: TempDir,
+}
+
+impl Sandbox {
+    fn new(browsers: &[&str], config: &str) -> Sandbox {
+        let sandbox = Sandbox { dir: tempfile::tempdir().unwrap() };
+        let apps = sandbox.path("data/applications");
+        fs::create_dir_all(&apps).unwrap();
+        fs::create_dir_all(sandbox.path("config/urlrouter")).unwrap();
+        let fake = sandbox.fake();
+        fs::write(&fake, format!("#!/bin/sh\necho \"$@\" >> '{}'\n", sandbox.path("log").display())).unwrap();
+        fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+        for name in browsers {
+            let entry = format!(
+                "[Desktop Entry]\nType=Application\nName={name}\nExec={} {name} %u\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\n",
+                fake.display()
+            );
+            fs::write(apps.join(format!("{name}.desktop")), entry).unwrap();
+        }
+        let config = config.replace("FAKE", fake.to_str().unwrap());
+        fs::write(sandbox.config(), config).unwrap();
+        sandbox
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.dir.path().join(name)
+    }
+
+    fn fake(&self) -> PathBuf {
+        self.path("fake.sh")
+    }
+
+    fn config(&self) -> PathBuf {
+        self.path("config/urlrouter/config.toml")
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_urlrouter"))
+            .args(args)
+            .current_dir(self.dir.path())
+            .env("HOME", self.dir.path())
+            .env("XDG_CONFIG_HOME", self.path("config"))
+            .env("XDG_DATA_HOME", self.path("data"))
+            .env("XDG_DATA_DIRS", self.path("none"))
+            .env("XDG_CONFIG_DIRS", self.path("none"))
+            .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
+            .output()
+            .unwrap()
+    }
+
+    /// Browsers start asynchronously, so wait for the expected number of launches.
+    fn log(&self, lines: usize) -> Vec<String> {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let text = fs::read_to_string(self.path("log")).unwrap_or_default();
+            if text.lines().count() >= lines || Instant::now() > deadline {
+                let mut found: Vec<String> = text.lines().map(String::from).collect();
+                found.sort();
+                return found;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+const RULES: &str = r#"
+default_browser = "a.desktop"
+
+[[browser]]
+id = "custom-1"
+name = "Mine"
+command = "FAKE custom --flag %u"
+
+[[rule]]
+name = "Work"
+match = ["*.work.com"]
+browser = "b.desktop"
+
+[[rule]]
+name = "Own"
+match = ["own.com"]
+browser = "custom-1"
+
+[[rule]]
+name = "Gone"
+match = ["gone.com"]
+browser = "removed.desktop"
+"#;
+
+#[test]
+fn matching_rule_opens_its_browser() {
+    let s = Sandbox::new(&["a", "b"], RULES);
+    let out = s.run(&["https://x.work.com/p?a=1&b=2"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(s.log(1), ["b https://x.work.com/p?a=1&b=2"]);
+    assert_eq!(stderr(&out), "");
+}
+
+#[test]
+fn no_match_opens_default() {
+    let s = Sandbox::new(&["a", "b"], RULES);
+    s.run(&["https://other.com/"]);
+    assert_eq!(s.log(1), ["a https://other.com/"]);
+}
+
+#[test]
+fn custom_browser_gets_url() {
+    let s = Sandbox::new(&["a", "b"], RULES);
+    s.run(&["https://own.com/"]);
+    assert_eq!(s.log(1), ["custom --flag https://own.com/"]);
+}
+
+#[test]
+fn two_urls_are_routed_separately() {
+    let s = Sandbox::new(&["a", "b"], RULES);
+    s.run(&["https://other.com/", "https://work.com/"]);
+    assert_eq!(s.log(2), ["a https://other.com/", "b https://work.com/"]);
+}
+
+#[test]
+fn missing_rule_browser_falls_back_to_default() {
+    let s = Sandbox::new(&["a", "b"], RULES);
+    let out = s.run(&["https://gone.com/"]);
+    assert!(out.status.success());
+    assert_eq!(s.log(1), ["a https://gone.com/"]);
+    assert!(stderr(&out).contains("removed.desktop"), "{}", stderr(&out));
+    assert!(stderr(&out).contains("Gone"), "{}", stderr(&out));
+}
+
+#[test]
+fn broken_config_opens_first_installed() {
+    let s = Sandbox::new(&["b", "a"], "rule = [");
+    let out = s.run(&["https://x.com/"]);
+    assert!(out.status.success());
+    assert_eq!(s.log(1), ["a https://x.com/"]);
+    assert!(stderr(&out).contains("config.toml"), "{}", stderr(&out));
+    assert_eq!(fs::read_to_string(s.config()).unwrap(), "rule = [");
+}
+
+#[test]
+fn unset_default_uses_first_installed_silently() {
+    let s = Sandbox::new(&["b", "a"], "");
+    let out = s.run(&["https://x.com/"]);
+    assert_eq!(s.log(1), ["a https://x.com/"]);
+    assert_eq!(stderr(&out), "");
+}
+
+#[test]
+fn no_browsers_reports_url() {
+    let s = Sandbox::new(&[], "");
+    let out = s.run(&["https://lost.com/page"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).contains("https://lost.com/page"));
+}
+
+#[test]
+fn messages_follow_the_chosen_language() {
+    let s = Sandbox::new(&[], "language = 'ru'");
+    let out = s.run(&["https://lost.com/"]);
+    assert!(stderr(&out).contains("Браузер не найден"), "{}", stderr(&out));
+}
+
+#[test]
+fn option_like_argument_is_rejected() {
+    let s = Sandbox::new(&["a"], RULES);
+    let out = s.run(&["--incognito", "https://x.com/"]);
+    assert_eq!(out.status.code(), Some(2));
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(!s.path("log").exists());
+}
+
+#[test]
+fn bare_domain_is_https() {
+    let s = Sandbox::new(&["a", "b"], RULES);
+    s.run(&["work.com/x", "work.com:8080/y"]);
+    assert_eq!(s.log(2), ["b https://work.com/x", "b https://work.com:8080/y"]);
+}
+
+/// GLib hands local files to applications as plain paths.
+#[test]
+fn local_file_goes_to_default() {
+    let s = Sandbox::new(&["a", "b"], RULES);
+    fs::write(s.path("page.html"), "").unwrap();
+    s.run(&["page.html"]);
+    let expected = format!("a {}", s.path("page.html").display());
+    assert_eq!(s.log(1), [expected]);
+}
+
+#[test]
+fn mail_address_is_not_a_web_link() {
+    let s = Sandbox::new(&["a", "b"], RULES);
+    s.run(&["mailto:me@work.com"]);
+    assert_eq!(s.log(1), ["a mailto:me@work.com"]);
+}
+
+#[test]
+fn version_is_printed() {
+    let out = Sandbox::new(&[], "").run(&["--version"]);
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), format!("urlrouter {}\n", env!("CARGO_PKG_VERSION")));
+}
