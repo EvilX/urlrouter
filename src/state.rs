@@ -62,11 +62,11 @@ impl State {
     }
 
     /// Picks a default browser on first start; later calls change nothing.
-    pub fn init_default_browser(&mut self, current: Option<&str>, installed: &[Browser]) -> Result<()> {
+    pub fn init_default_browser(&mut self, current: Option<&str>, browsers: &[Browser]) -> Result<()> {
         if self.config.default_browser.is_some() {
             return Ok(());
         }
-        let chosen = installed.iter().find(|b| Some(b.id.as_str()) == current).or(installed.first());
+        let chosen = browsers.iter().find(|b| Some(b.id.as_str()) == current).or(browsers.first());
         match chosen {
             Some(browser) => self.set_default_browser(&browser.id),
             None => Ok(()),
@@ -95,6 +95,34 @@ impl State {
 
     pub fn set_autostart(&mut self, enabled: bool) -> Result<()> {
         self.change(|c| c.autostart = enabled)
+    }
+
+    /// The default browser cannot be disabled: links need somewhere to go.
+    pub fn set_browser_enabled(&mut self, id: &str, enabled: bool) -> Result<()> {
+        self.change(|c| {
+            let is_default = c.default_browser.as_deref() == Some(id);
+            c.disabled_browsers.retain(|d| d != id);
+            if !enabled && !is_default {
+                c.disabled_browsers.push(id.to_string());
+            }
+        })
+    }
+
+    /// `shown` is the list on screen; `to` is the position the browser ends up
+    /// at. Browsers that are not installed right now keep their place.
+    pub fn move_browser(&mut self, shown: &[String], from: usize, to: usize) -> Result<()> {
+        self.change(|c| {
+            let (moved, target) = (&shown[from], &shown[to]);
+            let order = &mut c.browser_order;
+            for id in shown {
+                if !order.contains(id) {
+                    order.push(id.clone());
+                }
+            }
+            order.retain(|id| id != moved);
+            let at = order.iter().position(|id| id == target).unwrap_or(order.len());
+            order.insert(if from < to { at + 1 } else { at }, moved.clone());
+        })
     }
 
     /// Adds a browser, or updates the one with the given id. Returns its id.
@@ -126,6 +154,8 @@ impl State {
     pub fn delete_browser(&mut self, id: &str) -> Result<()> {
         self.change(|c| {
             c.browsers.retain(|b| b.id != id);
+            c.browser_order.retain(|o| o != id);
+            c.disabled_browsers.retain(|d| d != id);
             c.default_browser.take_if(|d| d == id);
         })
     }
@@ -309,5 +339,57 @@ mod tests {
         assert!(!s.changed_outside());
         s.set_rule_enabled(0, false).unwrap();
         assert!(!s.changed_outside());
+    }
+
+    fn ids(list: &[&str]) -> Vec<String> {
+        list.iter().map(|id| id.to_string()).collect()
+    }
+
+    #[test]
+    fn move_browser_puts_it_at_the_final_position() {
+        let (dir, mut s) = state(&[]);
+        s.move_browser(&ids(&["a", "b", "c"]), 0, 2).unwrap();
+        assert_eq!(s.config.browser_order, ["b", "c", "a"]);
+        s.move_browser(&ids(&["b", "c", "a"]), 2, 1).unwrap();
+        assert_eq!(s.config.browser_order, ["b", "a", "c"]);
+        assert_eq!(Config::load(&dir.path().join("config.toml")).unwrap().browser_order, ["b", "a", "c"]);
+    }
+
+    #[test]
+    fn moving_keeps_the_place_of_a_browser_that_is_gone_for_now() {
+        let (_dir, mut s) = state(&[]);
+        s.config.browser_order = ids(&["a", "gone", "b"]);
+        s.move_browser(&ids(&["a", "b", "new"]), 2, 1).unwrap();
+        assert_eq!(s.config.browser_order, ["a", "gone", "new", "b"]);
+    }
+
+    #[test]
+    fn browser_is_disabled_and_enabled_again() {
+        let (_dir, mut s) = state(&[]);
+        s.set_browser_enabled("a", false).unwrap();
+        s.set_browser_enabled("a", false).unwrap();
+        assert_eq!(s.config.disabled_browsers, ["a"]);
+        assert!(!s.config.is_browser_enabled("a"));
+        s.set_browser_enabled("a", true).unwrap();
+        assert!(s.config.is_browser_enabled("a"));
+    }
+
+    #[test]
+    fn default_browser_stays_enabled() {
+        let (_dir, mut s) = state(&[]);
+        s.set_default_browser("a").unwrap();
+        s.set_browser_enabled("a", false).unwrap();
+        assert!(s.config.is_browser_enabled("a"));
+    }
+
+    #[test]
+    fn deleted_browser_leaves_nothing_to_a_new_one() {
+        let (_dir, mut s) = state(&[]);
+        let id = s.save_browser(None, "One", "one", "").unwrap();
+        s.move_browser(&ids(&["a", &id]), 1, 0).unwrap();
+        s.set_browser_enabled(&id, false).unwrap();
+        s.delete_browser(&id).unwrap();
+        assert_eq!(s.config.browser_order, ["a"]);
+        assert!(s.config.is_browser_enabled(&id));
     }
 }

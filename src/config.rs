@@ -52,6 +52,12 @@ pub struct Config {
     pub default_browser: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub previous_system_browser: Option<String>,
+    /// Ids in the order the user chose; browsers not listed come after them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub browser_order: Vec<String>,
+    /// Ids of browsers that are hidden from the menu and get no links.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub disabled_browsers: Vec<String>,
     #[serde(rename = "browser", skip_serializing_if = "Vec::is_empty")]
     pub browsers: Vec<CustomBrowser>,
     #[serde(rename = "rule", skip_serializing_if = "Vec::is_empty")]
@@ -66,6 +72,8 @@ impl Default for Config {
             autostart: true,
             default_browser: None,
             previous_system_browser: None,
+            browser_order: Vec::new(),
+            disabled_browsers: Vec::new(),
             browsers: Vec::new(),
             rules: Vec::new(),
         }
@@ -101,6 +109,10 @@ pub fn default_path() -> PathBuf {
 }
 
 impl Config {
+    pub fn is_browser_enabled(&self, id: &str) -> bool {
+        !self.disabled_browsers.iter().any(|d| d == id)
+    }
+
     /// A missing file means default settings.
     pub fn load(path: &Path) -> Result<Config, ConfigError> {
         let text = match std::fs::read_to_string(path) {
@@ -137,6 +149,8 @@ mod tests {
 language = "ru"
 default_browser = "org.mozilla.firefox.desktop"
 previous_system_browser = "org.mozilla.firefox.desktop"
+browser_order = ["custom-chrome-work", "org.mozilla.firefox.desktop"]
+disabled_browsers = ["com.microsoft.Edge.desktop"]
 
 [[browser]]
 id = "custom-chrome-work"
@@ -158,6 +172,8 @@ browser = "com.microsoft.Edge.desktop"
             autostart: true,
             default_browser: Some("org.mozilla.firefox.desktop".into()),
             previous_system_browser: Some("org.mozilla.firefox.desktop".into()),
+            browser_order: vec!["custom-chrome-work".into(), "org.mozilla.firefox.desktop".into()],
+            disabled_browsers: vec!["com.microsoft.Edge.desktop".into()],
             browsers: vec![CustomBrowser {
                 id: "custom-chrome-work".into(),
                 name: "Chrome – Work".into(),

@@ -1,6 +1,6 @@
 //! Routing mode: opens each argument and exits, without ever starting GTK.
 
-use crate::browsers::{self, Browser};
+use crate::browsers::{self, Browser, Kind};
 use crate::config::{self, Config};
 use crate::i18n::{Msg, fill, tr};
 use crate::{notify, router};
@@ -113,7 +113,8 @@ fn open(config: &Config, damage: Option<&str>, target: &Target) -> bool {
         let from_rule = rule.filter(|_| tried.is_empty());
         tried.push(id);
         let browser = browsers::resolve(config, id);
-        if browser.as_ref().is_some_and(|b| try_launch(b, target, &mut problems, config)) {
+        let usable = browser.as_ref().filter(|_| config.is_browser_enabled(id));
+        if usable.is_some_and(|b| try_launch(b, target, &mut problems, config)) {
             return true;
         }
         let name = browser.map_or(id.clone(), |b| b.name);
@@ -122,7 +123,7 @@ fn open(config: &Config, damage: Option<&str>, target: &Target) -> bool {
             None => fill(text(Msg::DefaultBrowserUnavailable), &[&name]),
         });
     }
-    for browser in browsers::installed() {
+    for browser in browsers::enabled(config).into_iter().filter(|b| b.kind == Kind::System) {
         if !tried.contains(&browser.id.as_str()) && try_launch(&browser, target, &mut problems, config) {
             return true;
         }

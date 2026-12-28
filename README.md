@@ -52,6 +52,11 @@ the link opens in the default one and a notification says why.
 
 `http` and `https` are treated alike, except in regular expressions.
 
+The Browsers page also sets the order of browsers in the menu: drag them, or
+press Alt+↑ and Alt+↓. Clear the check mark on the right to turn a browser off:
+it leaves the menu and its rules are skipped until you turn it on again. The
+default browser cannot be turned off.
+
 To use a browser profile or a private window, add your own browser with a
 command such as `google-chrome --profile-directory=Work %u`. In a shell script,
 pass the link as an argument, `sh -c 'firefox "$1"' sh %u`: a link inside the
@@ -62,7 +67,7 @@ clicked inside a browser stays in that browser.
 
 ## Top bar icon
 
-The icon opens a menu that starts any of your browsers or opens the settings
+The icon opens a menu that starts any of your enabled browsers or opens the settings
 window. It appears at login unless you turn off **Start at Login** in the menu of
 the settings window. **Show Icon in System Tray** (on GNOME, **Show Icon in Top
 Bar**) in the same menu removes the icon altogether. GNOME needs the
@@ -78,6 +83,8 @@ language = "en"   # or "ru"
 tray = true       # the icon in the top bar
 autostart = true  # start the icon at login
 default_browser = "org.mozilla.firefox.desktop"
+browser_order = ["custom-1", "org.mozilla.firefox.desktop"]  # the rest follow
+disabled_browsers = ["com.microsoft.Edge.desktop"]
 
 [[browser]]
 id = "custom-1"

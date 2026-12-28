@@ -105,8 +105,8 @@ pub fn rebuild(ctx: &Ctx) {
 pub fn ensure_default_browser(ctx: &Ctx) {
     if ctx.read(|s| s.config.default_browser.is_none()) {
         let current = system::current();
-        let installed = browsers::installed();
-        ctx.apply(|s| s.init_default_browser(current.as_deref(), &installed));
+        let enabled = ctx.read(|s| browsers::enabled(&s.config));
+        ctx.apply(|s| s.init_default_browser(current.as_deref(), &enabled));
     }
 }
 

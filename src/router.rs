@@ -1,6 +1,6 @@
 //! Chooses a browser for a link. Pure: touches neither files nor the system.
 
-use crate::config::Config;
+use crate::config::{Config, Rule};
 use crate::pattern::Pattern;
 use url::Url;
 
@@ -12,11 +12,13 @@ pub struct Decision {
     pub browser: Option<String>,
 }
 
-/// The first enabled rule with a matching pattern wins. Invalid patterns,
+/// The first enabled rule with a matching pattern wins. Rules of a disabled
+/// browser do not count. Invalid patterns,
 /// possible in a hand-edited file, never match.
 pub fn decide(config: &Config, url: &Url) -> Decision {
     let matches = |text: &String| Pattern::parse(text).is_ok_and(|p| p.matches(url));
-    match config.rules.iter().position(|r| r.enabled && r.patterns.iter().any(matches)) {
+    let works = |r: &Rule| r.enabled && config.is_browser_enabled(&r.browser);
+    match config.rules.iter().position(|r| works(r) && r.patterns.iter().any(matches)) {
         Some(index) => Decision { rule: Some(index), browser: Some(config.rules[index].browser.clone()) },
         None => Decision { rule: None, browser: config.default_browser.clone() },
     }
@@ -25,7 +27,6 @@ pub fn decide(config: &Config, url: &Url) -> Decision {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Rule;
 
     fn rule(enabled: bool, patterns: &[&str], browser: &str) -> Rule {
         Rule {

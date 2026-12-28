@@ -165,11 +165,24 @@ fn custom(config: &Config) -> impl Iterator<Item = Browser> + '_ {
     })
 }
 
-/// Installed browsers followed by the user's own.
+/// Every browser in the user's order. Those without a place in it come last:
+/// installed browsers, then the user's own.
 pub fn all(config: &Config) -> Vec<Browser> {
     let mut browsers = installed();
     browsers.extend(custom(config));
+    sort(&mut browsers, &config.browser_order);
     browsers
+}
+
+/// The same without the disabled ones.
+pub fn enabled(config: &Config) -> Vec<Browser> {
+    let mut browsers = all(config);
+    browsers.retain(|b| config.is_browser_enabled(&b.id));
+    browsers
+}
+
+fn sort(browsers: &mut [Browser], order: &[String]) {
+    browsers.sort_by_key(|b| order.iter().position(|id| *id == b.id).unwrap_or(usize::MAX));
 }
 
 /// Looks up one browser without scanning every application.
@@ -363,5 +376,13 @@ mod tests {
     fn starting_without_a_link_drops_the_placeholder() {
         assert_eq!(start_argv("chrome --profile-directory=Work %u").unwrap(), ["chrome", "--profile-directory=Work"]);
         assert_eq!(start_argv("app --url=%U -x").unwrap(), ["app", "-x"]);
+    }
+
+    #[test]
+    fn listed_browsers_come_first_and_the_rest_keep_their_order() {
+        let browser = |id: &str| Browser { id: id.into(), name: id.into(), icon: String::new(), kind: Kind::System };
+        let mut browsers: Vec<Browser> = ["a", "b", "c", "d"].map(browser).into();
+        sort(&mut browsers, &["c".into(), "gone".into(), "a".into()]);
+        assert_eq!(browsers.iter().map(|b| b.id.as_str()).collect::<String>(), "cabd");
     }
 }

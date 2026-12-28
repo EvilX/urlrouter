@@ -26,7 +26,10 @@ pub fn present(ctx: &Ctx, index: Option<usize>) {
     }
 
     // A new rule, or one whose browser is gone, starts with nothing chosen.
-    let browsers = ctx.read(|s| browsers::all(&s.config));
+    // A disabled browser is offered only to the rule that already uses it.
+    let mut browsers = ctx.read(|s| browsers::all(&s.config));
+    let enabled = |id: &str| ctx.read(|s| s.config.is_browser_enabled(id));
+    browsers.retain(|b| enabled(&b.id) || rule.as_ref().is_some_and(|r| r.browser == b.id));
     let chosen = rule.as_ref().and_then(|r| browsers.iter().position(|b| b.id == r.browser));
     let mut ids: Vec<Option<String>> = browsers.iter().map(|b| Some(b.id.clone())).collect();
     let mut names: Vec<&str> = browsers.iter().map(|b| b.name.as_str()).collect();
@@ -41,7 +44,15 @@ pub fn present(ctx: &Ctx, index: Option<usize>) {
         .build();
     if rule.is_some() && chosen.is_none() {
         browser.set_subtitle(ctx.tr(Msg::BrowserNotFound));
+    } else if rule.as_ref().is_some_and(|r| !enabled(&r.browser)) {
+        browser.set_subtitle(ctx.tr(Msg::BrowserDisabled));
     }
+    // The remark is about the browser the rule came with.
+    let initial = browser.selected();
+    let remark = browser.subtitle().unwrap_or_default();
+    browser.connect_selected_notify(move |row| {
+        row.set_subtitle(if row.selected() == initial { &remark } else { "" });
+    });
 
     let error = gtk::Label::builder().css_classes(["error"]).wrap(true).xalign(0.0).visible(false).build();
     let hint = gtk::Label::builder()

@@ -1,11 +1,10 @@
-use super::{Ctx, browser_image, rule_dialog};
+use super::{Ctx, browser_image, dim, make_movable, rule_dialog};
 use crate::browsers::{self, Browser};
 use crate::config::Rule;
 use crate::i18n::Msg;
 use crate::pattern::{Pattern, PatternError};
 use crate::{route, router};
 use adw::prelude::*;
-use gtk::{gdk, glib};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -23,13 +22,16 @@ pub fn check_patterns(text: &str) -> Vec<(usize, PatternError)> {
         .collect()
 }
 
+/// What the rows were built from: rules, browsers, and disabled browsers.
+type Shown = (Vec<Rule>, Vec<Browser>, Vec<String>);
+
 /// The list on screen.
 struct List {
     group: adw::PreferencesGroup,
     empty: adw::ActionRow,
     add: adw::ActionRow,
     rows: RefCell<Vec<adw::ActionRow>>,
-    shown: RefCell<Option<(Vec<Rule>, Vec<Browser>)>>,
+    shown: RefCell<Option<Shown>>,
 }
 
 pub fn build(ctx: &Ctx) -> gtk::Widget {
@@ -62,7 +64,7 @@ pub fn build(ctx: &Ctx) -> gtk::Widget {
 }
 
 fn show(ctx: &Ctx, list: &Rc<List>) {
-    let current = ctx.read(|s| (s.config.rules.clone(), browsers::all(&s.config)));
+    let current = ctx.read(|s| (s.config.rules.clone(), browsers::all(&s.config), s.config.disabled_browsers.clone()));
     // Leave untouched rows alone: rebuilding them drops keyboard focus.
     if list.shown.borrow().as_ref() == Some(&current) {
         return;
@@ -71,7 +73,7 @@ fn show(ctx: &Ctx, list: &Rc<List>) {
         list.group.remove(&row);
     }
     list.group.remove(&list.add);
-    let (rules, browsers) = &current;
+    let (rules, browsers, _) = &current;
     list.empty.set_visible(rules.is_empty());
     for (index, rule) in rules.iter().enumerate() {
         let row = rule_row(ctx, list, index, rule, browsers.iter().find(|b| b.id == rule.browser));
@@ -97,10 +99,6 @@ fn rule_row(ctx: &Ctx, list: &Rc<List>, index: usize, rule: &Rule, browser: Opti
         move |_| rule_dialog::present(&ctx, Some(index))
     });
 
-    let handle = gtk::Image::from_icon_name("list-drag-handle-symbolic");
-    handle.add_css_class("dim-label");
-    row.add_prefix(&handle);
-
     let icon = match browser {
         Some(browser) => {
             let icon = browser_image(&browser.icon);
@@ -115,6 +113,12 @@ fn rule_row(ctx: &Ctx, list: &Rc<List>, index: usize, rule: &Rule, browser: Opti
             .build(),
     };
     row.add_suffix(&icon);
+    // The rule keeps its own switch, but it does nothing meanwhile.
+    let browser_enabled = ctx.read(|s| s.config.is_browser_enabled(&rule.browser));
+    if let Some(browser) = browser.filter(|_| !browser_enabled) {
+        row.set_tooltip_text(Some(ctx.tr(Msg::BrowserDisabled)));
+        icon.set_tooltip_text(Some(&format!("{}: {}", browser.name, ctx.tr(Msg::BrowserDisabled))));
+    }
 
     let enabled = gtk::CheckButton::builder()
         .active(rule.enabled)
@@ -122,7 +126,7 @@ fn rule_row(ctx: &Ctx, list: &Rc<List>, index: usize, rule: &Rule, browser: Opti
         .tooltip_text(ctx.tr(Msg::Enabled))
         .build();
     row.add_suffix(&enabled);
-    dim(&row, !rule.enabled);
+    dim(&row, !rule.enabled || !browser_enabled);
     enabled.connect_toggled({
         let (ctx, row, list) = (ctx.clone(), row.downgrade(), list.clone());
         move |button| {
@@ -135,64 +139,21 @@ fn rule_row(ctx: &Ctx, list: &Rc<List>, index: usize, rule: &Rule, browser: Opti
                 return;
             }
             if let Some(row) = row.upgrade() {
-                dim(&row, !enabled);
+                dim(&row, !enabled || !browser_enabled);
             }
             // This row is already right; only the other parts need updating.
-            if let Some((rules, _)) = list.shown.borrow_mut().as_mut() {
+            if let Some((rules, ..)) = list.shown.borrow_mut().as_mut() {
                 rules[index].enabled = enabled;
             }
             ctx.refresh();
         }
     });
 
-    make_movable(ctx, list, &row, index);
+    make_movable(&row, index, {
+        let (ctx, list) = (ctx.clone(), list.clone());
+        move |from, to| move_rule(&ctx, &list, from, to)
+    });
     row
-}
-
-fn dim(row: &adw::ActionRow, dimmed: bool) {
-    if dimmed {
-        row.add_css_class("dim-label");
-    } else {
-        row.remove_css_class("dim-label");
-    }
-}
-
-fn make_movable(ctx: &Ctx, list: &Rc<List>, row: &adw::ActionRow, index: usize) {
-    let drag = gtk::DragSource::builder().actions(gdk::DragAction::MOVE).build();
-    drag.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&(index as u32).to_value())));
-    drag.connect_drag_begin(|source, _| {
-        let paintable = gtk::WidgetPaintable::new(source.widget().as_ref());
-        source.set_icon(Some(&paintable), 0, 0);
-    });
-    row.add_controller(drag);
-
-    let drop = gtk::DropTarget::new(u32::static_type(), gdk::DragAction::MOVE);
-    drop.connect_drop({
-        let (ctx, list) = (ctx.clone(), list.clone());
-        move |_, value, _, _| match value.get::<u32>() {
-            Ok(from) => {
-                let (ctx, list) = (ctx.clone(), list.clone());
-                // The rows must outlive the drop they are taking part in.
-                glib::idle_add_local_once(move || move_rule(&ctx, &list, from as usize, Some(index)));
-                true
-            }
-            Err(_) => false,
-        }
-    });
-    row.add_controller(drop);
-
-    let keys = gtk::ShortcutController::new();
-    for (trigger, target) in [("<Alt>Up", index.checked_sub(1)), ("<Alt>Down", Some(index + 1))] {
-        let (ctx, list) = (ctx.clone(), list.clone());
-        keys.add_shortcut(gtk::Shortcut::new(
-            gtk::ShortcutTrigger::parse_string(trigger),
-            Some(gtk::CallbackAction::new(move |_, _| {
-                move_rule(&ctx, &list, index, target);
-                glib::Propagation::Stop
-            })),
-        ));
-    }
-    row.add_controller(keys);
 }
 
 /// Moves a rule and keeps the focus on it. Ignores moves past either end.

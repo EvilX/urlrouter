@@ -11,6 +11,7 @@ use crate::config::{ConfigError, Language};
 use crate::i18n::{Msg, fill, tr};
 use crate::state::State;
 use adw::prelude::*;
+use gtk::{gdk, glib};
 use std::cell::RefCell;
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -48,7 +49,7 @@ struct Inner {
     pages: RefCell<adw::ViewStack>,
     on_refresh: RefCell<Vec<Rc<dyn Fn()>>>,
     /// Watches for the window coming back to the front.
-    activation: RefCell<Option<gtk::glib::SignalHandlerId>>,
+    activation: RefCell<Option<glib::SignalHandlerId>>,
 }
 
 impl Ctx {
@@ -83,7 +84,7 @@ impl Ctx {
         };
         let ctx = self.clone();
         // Not right now: the widget being replaced is still handling its signal.
-        gtk::glib::idle_add_local_once(move || {
+        glib::idle_add_local_once(move || {
             if matches!(error, ConfigError::ChangedOutside) {
                 window::reload(&ctx);
                 ctx.toast(ctx.tr(Msg::ChangedOutside));
@@ -133,7 +134,7 @@ fn browser_image(icon: &str) -> gtk::Image {
     let usable = if icon.starts_with('/') {
         std::path::Path::new(icon).exists()
     } else {
-        gtk::gdk::Display::default().is_some_and(|d| gtk::IconTheme::for_display(&d).has_icon(icon))
+        gdk::Display::default().is_some_and(|d| gtk::IconTheme::for_display(&d).has_icon(icon))
     };
     let image = match gtk::gio::Icon::for_string(icon) {
         Ok(icon) if usable => gtk::Image::from_gicon(&icon),
@@ -141,6 +142,59 @@ fn browser_image(icon: &str) -> gtk::Image {
     };
     image.set_pixel_size(32);
     image
+}
+
+fn dim(row: &adw::ActionRow, dimmed: bool) {
+    if dimmed {
+        row.add_css_class("dim-label");
+    } else {
+        row.remove_css_class("dim-label");
+    }
+}
+
+/// Lets the user drag the row at `index`, or move it with Alt+↑ and Alt+↓.
+/// `move_to` gets the old and the new position, `None` being above the first.
+fn make_movable(row: &adw::ActionRow, index: usize, move_to: impl Fn(usize, Option<usize>) + 'static) {
+    let handle = gtk::Image::from_icon_name("list-drag-handle-symbolic");
+    handle.add_css_class("dim-label");
+    row.add_prefix(&handle);
+
+    let move_to = Rc::new(move_to);
+    let drag = gtk::DragSource::builder().actions(gdk::DragAction::MOVE).build();
+    drag.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&(index as u32).to_value())));
+    drag.connect_drag_begin(|source, _| {
+        let paintable = gtk::WidgetPaintable::new(source.widget().as_ref());
+        source.set_icon(Some(&paintable), 0, 0);
+    });
+    row.add_controller(drag);
+
+    let drop = gtk::DropTarget::new(u32::static_type(), gdk::DragAction::MOVE);
+    drop.connect_drop({
+        let move_to = move_to.clone();
+        move |_, value, _, _| match value.get::<u32>() {
+            Ok(from) => {
+                let move_to = move_to.clone();
+                // The rows must outlive the drop they are taking part in.
+                glib::idle_add_local_once(move || move_to(from as usize, Some(index)));
+                true
+            }
+            Err(_) => false,
+        }
+    });
+    row.add_controller(drop);
+
+    let keys = gtk::ShortcutController::new();
+    for (trigger, target) in [("<Alt>Up", index.checked_sub(1)), ("<Alt>Down", Some(index + 1))] {
+        let move_to = move_to.clone();
+        keys.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string(trigger),
+            Some(gtk::CallbackAction::new(move |_, _| {
+                move_to(index, target);
+                glib::Propagation::Stop
+            })),
+        ));
+    }
+    row.add_controller(keys);
 }
 
 /// The last row of a list, which adds to it. `adw::ButtonRow` would do, but

@@ -270,3 +270,24 @@ fn old_hops_do_not_stop_a_link() {
     s.command(&["https://x.com/"]).env("URLROUTER_HOPS", format!("9 {hour_ago}")).output().unwrap();
     assert_eq!(s.log(1), ["a https://x.com/"]);
 }
+
+#[test]
+fn rules_of_a_disabled_browser_are_skipped() {
+    let config = RULES.replacen('\n', "\ndisabled_browsers = ['b.desktop']\n", 1)
+        + "\n[[rule]]\nname = 'Next'\nmatch = ['x.work.com']\nbrowser = 'custom-1'\n";
+    let s = Sandbox::new(&["a", "b"], &config);
+    let out = s.run(&["https://x.work.com/", "https://work.com/"]);
+    assert_eq!(s.log(2), ["a https://work.com/", "custom --flag https://x.work.com/"]);
+    assert_eq!(stderr(&out), "");
+}
+
+#[test]
+fn disabled_browser_is_never_a_fallback() {
+    let s = Sandbox::new(&["a", "b", "c"], "disabled_browsers = ['a.desktop']\nbrowser_order = ['c.desktop']");
+    s.run(&["https://other.com/"]);
+    assert_eq!(s.log(1), ["c https://other.com/"]);
+
+    let s = Sandbox::new(&["a"], "default_browser = 'a.desktop'\ndisabled_browsers = ['a.desktop']");
+    assert!(!s.run(&["https://other.com/"]).status.success());
+    assert!(!s.path("log").exists());
+}

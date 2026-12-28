@@ -81,9 +81,12 @@ messages! {
     DidNotStart: "{} did not start", "Не удалось запустить {}";
 
     // Browsers
-    BrowsersHint: "Links that match no rule open in the selected browser.",
-        "Ссылки, не подошедшие ни под одно правило, открываются в выбранном браузере.";
+    BrowsersHint: "Links that match no rule open in the selected browser. Drag browsers, or press Alt+↑ and Alt+↓, to reorder them.",
+        "Ссылки, не подошедшие ни под одно правило, открываются в выбранном браузере. Порядок меняется перетаскиванием или клавишами Alt+↑ и Alt+↓.";
     Default: "Default", "По умолчанию";
+    DefaultStaysEnabled: "To turn this browser off, choose another default browser first",
+        "Чтобы выключить этот браузер, сначала выберите другой браузер по умолчанию";
+    BrowserDisabled: "Browser is turned off", "Браузер выключен";
     AddBrowser: "Add Browser", "Добавить браузер";
     EditBrowser: "Edit Browser", "Изменить браузер";
     Command: "Command", "Команда";

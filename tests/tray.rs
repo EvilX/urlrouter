@@ -180,6 +180,12 @@ fn icon_menu_works_and_follows_the_settings() {
     // A second copy leaves at once.
     assert!(start().wait().unwrap().success());
 
+    // The menu keeps the user's order and leaves out disabled browsers.
+    fs::write(&settings, format!("browser_order = ['custom-1', 'a.desktop']\n{own}")).unwrap();
+    wait_for("new order", || (labels() == ["Mine", "Alpha", "", "Control Panel", "Quit"]).then_some(()));
+    fs::write(&settings, format!("disabled_browsers = ['a.desktop']\n{own}")).unwrap();
+    wait_for("disabled browser", || (labels() == ["Mine", "", "Control Panel", "Quit"]).then_some(()));
+
     // Settings changes show up; a damaged file keeps the last good menu.
     fs::write(&settings, "language = 'ru'").unwrap();
     wait_for("translation", || (labels() == ["Alpha", "", "Панель управления", "Выход"]).then_some(()));

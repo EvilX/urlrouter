@@ -250,7 +250,7 @@ impl Tray {
         }
         let text = |msg| tr(config.language, msg);
         let changed =
-            self.menu.borrow_mut().update(browsers::all(&config), text(Msg::ControlPanel), text(Msg::Quit));
+            self.menu.borrow_mut().update(browsers::enabled(&config), text(Msg::ControlPanel), text(Msg::Quit));
         if changed {
             let revision = self.revision.borrow().wrapping_add(1);
             self.revision.replace(revision);
