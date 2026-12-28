@@ -40,6 +40,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.1.0" date="2026-12-29">
+      <description>
+        <p>Browsers can be put in any order and turned off. A browser that is off leaves the menu, and its rules are skipped.</p>
+        <p xml:lang="ru">Браузеры можно расставить в любом порядке и выключать. Выключенный браузер исчезает из меню, а его правила пропускаются.</p>
+      </description>
+    </release>
     <release version="1.0.3" date="2026-12-27" urgency="high">
       <description>
         <p>Security fix: browser commands that put the link inside a shell script, such as sh -c 'firefox %u', are no longer accepted, because a link could run any command. Pass the link as an argument: sh -c 'firefox "$1"' sh %u. Links that keep coming back to URL Router are stopped, and rules also match sites written with a trailing dot.</p>

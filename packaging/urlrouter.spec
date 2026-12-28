@@ -3,7 +3,7 @@
 %global app_id dev.urlrouter.UrlRouter
 
 Name:           urlrouter
-Version:        1.0.3
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Opens each link in the browser your rules choose
 License:        Apache-2.0
@@ -69,6 +69,10 @@ cargo test --release --offline --locked
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 
 %changelog
+* Tue Dec 29 2026 Leonid Nasedkin <leonidnasedkin@gmail.com> - 1.1.0-1
+- Reorder browsers by dragging them or with Alt+Up and Alt+Down
+- Turn browsers off: they leave the menu and their rules are skipped
+
 * Sun Dec 27 2026 Leonid Nasedkin <leonidnasedkin@gmail.com> - 1.0.3-1
 - Reject browser commands that put the link inside a shell script, where it
   could run any command; pass it as an argument: sh -c 'firefox "$1"' sh %%u

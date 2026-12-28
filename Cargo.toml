@@ -1,6 +1,6 @@
 [package]
 name = "urlrouter"
-version = "1.0.3"
+version = "1.1.0"
 authors = ["Leonid Nasedkin"]
 license = "Apache-2.0"
 repository = "https://github.com/EvilX/urlrouter"
