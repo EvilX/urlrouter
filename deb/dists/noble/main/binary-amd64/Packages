@@ -1,0 +1,63 @@
+Package: urlrouter
+Architecture: amd64
+Version: 1.0.2-1~ubuntu24.04
+Priority: optional
+Section: web
+Maintainer: Leonid Nasedkin <leonidnasedkin@gmail.com>
+Installed-Size: 3284
+Depends: libadwaita-1-0 (>= 1.5~beta), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.9.2), libpango-1.0-0 (>= 1.14.0), hicolor-icon-theme
+Suggests: gnome-shell-extension-appindicator
+Filename: pool/noble/urlrouter_1.0.2-1~ubuntu24.04_amd64.deb
+Size: 1011816
+MD5sum: e7f0f5ffc90fa4db9d80412ce8a5aae9
+SHA1: 6c7715283cf4b87acd2dce56e67929706312131d
+SHA256: bedab92e51eae30781ee1c5ce307bb154eba08fc2d514526b5aa2e751631cedf
+SHA512: 587251de2b52e4c88a53977ed267067626d563afa4aab3638a7b4f16bd5a363d942cb35854d8e0e09f1c446cf33921a50cfb08c479db1ff4c0db3cd52159b5b7
+Homepage: https://github.com/EvilX/urlrouter
+Description: Opens each link in the browser your rules choose
+ URL Router takes the place of the system browser and passes each link on to
+ the browser that your rules choose, by site, section of a site or regular
+ expression. An icon in the top bar starts any of the browsers.
+
+Package: urlrouter
+Architecture: amd64
+Version: 1.0.3-1~ubuntu24.04
+Priority: optional
+Section: web
+Maintainer: Leonid Nasedkin <leonidnasedkin@gmail.com>
+Installed-Size: 3292
+Depends: libadwaita-1-0 (>= 1.5~beta), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.9.2), libpango-1.0-0 (>= 1.14.0), hicolor-icon-theme
+Suggests: gnome-shell-extension-appindicator
+Filename: pool/noble/urlrouter_1.0.3-1~ubuntu24.04_amd64.deb
+Size: 1018116
+MD5sum: 32e6c51f77d6811140a9a65e3145520b
+SHA1: fbf1a2287180f663d4c1faddbc3a31340d7e6736
+SHA256: b47f7c89b22dff27a78f9a19255cded39b57e4a64b8ed00f00885bb90f82cfea
+SHA512: ff0b96dc52b085899ea2b2cb418575dc4a30adb7bcf98323fabf6188d80fcea5c1563e8b3dd9a48b7c23882974c26fccb1cf402592960b79beec4a912e0d900f
+Homepage: https://github.com/EvilX/urlrouter
+Description: Opens each link in the browser your rules choose
+ URL Router takes the place of the system browser and passes each link on to
+ the browser that your rules choose, by site, section of a site or regular
+ expression. An icon in the top bar starts any of the browsers.
+
+Package: urlrouter
+Architecture: amd64
+Version: 1.1.0-1~ubuntu24.04
+Priority: optional
+Section: web
+Maintainer: Leonid Nasedkin <leonidnasedkin@gmail.com>
+Installed-Size: 3328
+Depends: libadwaita-1-0 (>= 1.5~beta), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.9.2), libpango-1.0-0 (>= 1.14.0), hicolor-icon-theme
+Suggests: gnome-shell-extension-appindicator
+Filename: pool/noble/urlrouter_1.1.0-1~ubuntu24.04_amd64.deb
+Size: 1030866
+MD5sum: 64a2250b4bd639b67951e417b2022411
+SHA1: 258dc9fabe1861d7da57d6758b64c5d246dfb7dd
+SHA256: d9a87a48f03c791a542302f09af2c58f52cab148e1905b72dd9efffa766d150f
+SHA512: ae3f571c572f32795f99619236be315d72045b77f00345d93ea5bdbc4ff78ca3639147a583faf8327ec1803c580837df8175546deef64101eb0c0581bcbc2321
+Homepage: https://github.com/EvilX/urlrouter
+Description: Opens each link in the browser your rules choose
+ URL Router takes the place of the system browser and passes each link on to
+ the browser that your rules choose, by site, section of a site or regular
+ expression. An icon in the top bar starts any of the browsers.
+

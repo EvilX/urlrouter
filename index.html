@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>URL Router</title>
+<meta name="description" content="Opens each link in the browser your rules choose. A native GNOME app for Linux.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta property="og:title" content="URL Router">
+<meta property="og:description" content="Every link in the right browser — for Linux.">
+<meta property="og:image" content="https://evilx.github.io/urlrouter/screenshots/rules-en.png">
+<style>
+:root {
+  --bg: #fbf8f1;
+  --bg-2: #f3eee2;
+  --surface: #ffffff;
+  --text: #1c1d21;
+  --muted: #5d6170;
+  --line: rgba(28, 29, 33, .1);
+  --accent: #2f6bff;
+  --accent-2: #ff7a3c;
+  --accent-text: #ffffff;
+  --code-bg: #1d2029;
+  --code-text: #e8eaf0;
+  --code-muted: #8b91a3;
+  --shadow: 0 1px 2px rgba(20, 24, 40, .06), 0 12px 40px -8px rgba(20, 24, 40, .18);
+  --glow-1: rgba(47, 107, 255, .16);
+  --glow-2: rgba(255, 122, 60, .14);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1116;
+    --bg-2: #151821;
+    --surface: #1a1d26;
+    --text: #eceef3;
+    --muted: #9aa0b1;
+    --line: rgba(255, 255, 255, .09);
+    --accent: #5b8cff;
+    --accent-2: #ff925c;
+    --code-bg: #0a0c10;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 16px 48px -8px rgba(0, 0, 0, .6);
+    --glow-1: rgba(91, 140, 255, .18);
+    --glow-2: rgba(255, 146, 92, .10);
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Cantarell", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+/* Header */
+header {
+  position: sticky; top: 0; z-index: 10;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: saturate(1.6) blur(14px);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+header .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; text-decoration: none; letter-spacing: -.01em; }
+.brand img { width: 30px; height: 30px; }
+/* Link to the root site (evilx.github.io) with all projects */
+.home { font-weight: 650; letter-spacing: -.01em; text-decoration: none; color: var(--muted); transition: color .15s; }
+.home:hover { color: var(--text); }
+.crumb { color: var(--muted); opacity: .6; margin: 0 -6px; }
+nav { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+nav a {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 12px; border-radius: 9px;
+  text-decoration: none; font-size: 15px; color: var(--muted);
+  transition: background .15s, color .15s;
+}
+nav a:hover { background: var(--line); color: var(--text); }
+nav svg { width: 17px; height: 17px; flex: none; }
+nav a.sponsor { color: var(--text); border: 1px solid var(--line); }
+.langs { display: inline-flex; margin-left: 8px; padding: 2px; border-radius: 9px; border: 1px solid var(--line); }
+.langs button {
+  border: 0; background: none; color: var(--muted); cursor: pointer;
+  font: 600 12px/1 inherit; font-family: inherit; letter-spacing: .04em;
+  padding: 7px 8px; border-radius: 7px;
+}
+.langs button:hover { color: var(--text); }
+.langs button[aria-pressed="true"] { background: var(--line); color: var(--text); }
+nav a.sponsor svg { color: #db61a2; }
+@media (max-width: 900px) {
+  nav a span.l { display: none; }
+  nav a { padding: 8px 10px; }
+  .brand span { display: none; }
+  .langs { margin-left: 2px; }
+  .langs button { padding: 7px 6px; }
+}
+
+/* First screen */
+.hero { position: relative; overflow: hidden; padding: 88px 0 40px; text-align: center; }
+.hero::before {
+  content: ""; position: absolute; inset: -20% -10% auto; height: 640px; z-index: -1;
+  background:
+    radial-gradient(40% 50% at 30% 30%, var(--glow-1), transparent 70%),
+    radial-gradient(35% 45% at 72% 25%, var(--glow-2), transparent 70%);
+}
+.hero .icon { width: 96px; height: 96px; margin: 0 auto 24px; filter: drop-shadow(0 10px 24px rgba(47, 107, 255, .25)); }
+h1 { font-size: clamp(38px, 6vw, 64px); line-height: 1.05; letter-spacing: -.035em; margin: 0 0 18px; font-weight: 750; }
+h1 em {
+  font-style: normal;
+  background: linear-gradient(100deg, var(--accent) 10%, var(--accent-2) 90%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.lead { font-size: clamp(17px, 2vw, 20px); color: var(--muted); max-width: 640px; margin: 0 auto 32px; }
+.cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btn {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 12px 20px; border-radius: 12px;
+  font-weight: 600; font-size: 16px; text-decoration: none;
+  transition: transform .15s, box-shadow .15s, background .15s;
+}
+.btn svg { width: 19px; height: 19px; }
+.btn.primary { background: var(--accent); color: var(--accent-text); box-shadow: 0 6px 20px -6px var(--accent); }
+.btn.secondary { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.btn:hover { transform: translateY(-1px); }
+.meta { margin-top: 18px; font-size: 14px; color: var(--muted); }
+.meta b { color: var(--text); font-weight: 600; }
+
+/* Features */
+.features {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px;
+  margin: 56px 0 24px; text-align: left;
+}
+.feature { padding: 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.feature h3 { margin: 10px 0 4px; font-size: 16px; letter-spacing: -.01em; }
+.feature p { margin: 0; font-size: 14.5px; color: var(--muted); }
+.feature .ic {
+  width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
+}
+.feature:nth-child(even) .ic { background: color-mix(in srgb, var(--accent-2) 16%, transparent); color: var(--accent-2); }
+.feature .ic svg { width: 20px; height: 20px; }
+
+/* Sections */
+.platform { padding: 72px 0; border-top: 1px solid var(--line); }
+.platform:nth-of-type(even) { background: var(--bg-2); }
+.platform .head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+.platform .head svg { width: 30px; height: 30px; }
+h2 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -.03em; margin: 0; line-height: 1.15; }
+.platform .sub { color: var(--muted); margin: 0 0 32px; font-size: 17px; }
+.shot {
+  border-radius: 14px; overflow: hidden; box-shadow: var(--shadow);
+  border: 1px solid var(--line); background: var(--surface);
+  margin-bottom: 36px;
+}
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; min-width: 0; }
+.step h3 { margin: 0 0 6px; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+.step h3 .n {
+  width: 26px; height: 26px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  background: var(--accent); color: var(--accent-text);
+}
+.step p { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
+.step p:last-child { margin-bottom: 0; }
+.step a { color: var(--accent); text-decoration: none; }
+.step a:hover { text-decoration: underline; }
+code { font: 13.5px/1.6 ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, monospace; }
+p code, li code { background: var(--line); padding: 1px 6px; border-radius: 5px; font-size: 13px; }
+.code {
+  position: relative; background: var(--code-bg); color: var(--code-text);
+  border-radius: 11px; padding: 14px 16px; padding-right: 48px; margin: 0;
+}
+.code pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code .c { color: var(--code-muted); }
+.copy {
+  position: absolute; top: 8px; right: 8px; width: 32px; height: 32px;
+  border: 0; border-radius: 8px; cursor: pointer;
+  background: rgba(255, 255, 255, .08); color: var(--code-muted);
+  display: grid; place-items: center; transition: background .15s, color .15s;
+}
+.copy:hover { background: rgba(255, 255, 255, .16); color: var(--code-text); }
+.copy svg { width: 16px; height: 16px; }
+.copy.done { color: #5ad18a; }
+.note { font-size: 14px; color: var(--muted); margin-top: 20px; }
+.note a { color: var(--accent); }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+footer a { color: var(--muted); }
+
+/* Screenshots side by side, with a caption */
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; margin-bottom: 36px; }
+.shots figure { margin: 0; }
+.shots img { border-radius: 14px; box-shadow: var(--shadow); }
+.shots figcaption { margin-top: 14px; font-size: 14.5px; color: var(--muted); text-align: center; }
+/* Patterns */
+.patterns { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.patterns td { padding: 13px 20px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+.patterns tr:first-child td { border-top: 0; }
+.patterns td:first-child { white-space: nowrap; width: 1%; }
+.patterns code { color: var(--text); font-size: 14px; }
+@media (max-width: 600px) { .patterns td { display: block; padding: 4px 18px 14px; border: 0; } .patterns td:first-child { white-space: normal; width: auto; padding: 14px 18px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+  <symbol id="i-linux" viewBox="0 0 24 24"><path fill="currentColor" d="M12.5 2c-2.3 0-3.6 1.9-3.6 4.4 0 1.3.2 2.2-.5 3.4-.8 1.3-2.6 3.4-3 5.6-.2 1 .1 1.6.5 2-.4.4-1.5.6-1.7 1.4-.2 1 .9 1.4 2.3 1.8 1.2.3 2.2.9 3 1.2 1.1.4 2.1-.1 2.4-1h1.4c.3.9 1.3 1.4 2.4 1 .8-.3 1.8-.9 3-1.2 1.4-.4 2.5-.8 2.3-1.8-.2-.8-1.3-1-1.7-1.4.4-.4.7-1 .5-2-.4-2.2-2.2-4.3-3-5.6-.7-1.2-.5-2.1-.5-3.4C16.1 3.9 14.8 2 12.5 2zm-1.3 3.6c.5 0 .8.6.8 1.2 0 .3-.1.6-.2.8l-.5-.2c.1-.2.1-.4.1-.6 0-.4-.2-.6-.3-.6-.2 0-.3.3-.3.6v.3l-.5-.1V7c0-.8.4-1.4.9-1.4zm2.6 0c.6 0 1 .6 1 1.4 0 .2 0 .4-.1.6l-.5-.1c.1-.1.1-.3.1-.5 0-.4-.2-.8-.5-.8-.2 0-.4.3-.4.7v.2l-.5-.2c0-.8.4-1.3.9-1.3zm-1.4 2.3c.6 0 1.6.4 2 .6.3.1.4.3.3.5-.1.3-.9.9-1.7 1.2-.4.2-.6.2-.9.2s-.6-.2-1-.5c-.4-.3-.9-.6-1-.9 0-.2.2-.4.5-.6.6-.3 1.2-.5 1.8-.5zm-2 3.3c.7.5 1.4.9 2.2.9.9 0 1.8-.6 2.4-1 .4 1 1.2 2.5 1.3 3.9.1.7 0 1.3-.3 1.6-.2-1-.9-1.2-1.6-1-.2.8-.5 1.4-1 1.8-1 .7-2.6.6-3.4-.3-.4-.4-.7-1-.8-1.6-.6-.1-1.1.2-1.3.8-.3-.4-.4-1-.2-1.8.4-1.4 1.6-2.4 2.7-3.3z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 16 16"><path fill="currentColor" d="M4.25 2.5c-1.34 0-2.75 1.13-2.75 3 0 2.12 1.68 4.03 3.38 5.43a20.4 20.4 0 003.12 2.13 20.4 20.4 0 003.12-2.13C12.82 9.53 14.5 7.62 14.5 5.5c0-1.87-1.41-3-2.75-3-1.38 0-2.6.9-3.04 2.27a.75.75 0 01-1.42 0C6.85 3.4 5.63 2.5 4.25 2.5z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12h4c4 0 4-6 8-6h5M7.5 12c4 0 4 6 8 6h5M17.5 3l3 3-3 3M17.5 15l3 3-3 3"/></g></symbol>
+</svg>
+
+<header>
+  <div class="wrap">
+    <a class="home" href="../" title="EvilX — all projects">EvilX</a><span class="crumb" aria-hidden="true">/</span>
+    <a class="brand" href="#top"><img src="icon.svg" alt=""><span>URL Router</span></a>
+    <nav>
+      <a href="https://github.com/EvilX/urlrouter" title="GitHub"><svg><use href="#i-github"/></svg><span class="l">GitHub</span></a>
+      <a href="#rules" title="Rules"><svg><use href="#i-route"/></svg><span class="l" data-i18n="nav_rules">Rules</span></a>
+      <a href="#install" title="Install"><svg><use href="#i-download"/></svg><span class="l" data-i18n="nav_install">Install</span></a>
+      <a class="sponsor" href="https://github.com/sponsors/EvilX" title="Sponsor"><svg><use href="#i-heart"/></svg><span class="l" data-i18n="nav_sponsor">Sponsor</span></a>
+      <div class="langs" role="group" aria-label="Language">
+        <button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button><button type="button" data-lang="el">EL</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <img class="icon" src="icon.svg" alt="">
+      <h1 data-i18n="h1">Every link in<br><em>the right browser</em></h1>
+      <p class="lead" data-i18n="lead">URL Router takes the place of your system browser and passes each link on to the one your rules choose: work sites to one browser, everything else to another.</p>
+      <div class="cta">
+        <a class="btn primary" href="#install"><svg><use href="#i-linux"/></svg><span data-i18n="cta_install">Install on Linux</span></a>
+        <a class="btn secondary" href="https://github.com/EvilX/urlrouter"><svg><use href="#i-github"/></svg><span data-i18n="cta_source">Source code</span></a>
+      </div>
+      <p class="meta"><span id="release"></span><span data-i18n="license">Free and open source · Apache 2.0</span></p>
+
+      <div class="features">
+        <div class="feature">
+          <div class="ic"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12h4c4 0 4-6 8-6h5M7.5 12c4 0 4 6 8 6h5M17.5 3l3 3-3 3M17.5 15l3 3-3 3"/></g></svg></div>
+          <h3 data-i18n="f1">Rules by address</h3>
+          <p data-i18n="f1_t">By site, subdomain, section of a site or regular expression. The first match wins.</p>
+        </div>
+        <div class="feature">
+          <div class="ic"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.5h18M6.5 7h.01M9.5 7h.01"/></g></svg></div>
+          <h3 data-i18n="f2">Any browser</h3>
+          <p data-i18n="f2_t">Installed browsers are found for you. Add your own command for a profile or a private window.</p>
+        </div>
+        <div class="feature">
+          <div class="ic"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M16 6.5h2M12 12h6M12 15.5h6"/></g></svg></div>
+          <h3 data-i18n="f3">Top bar icon</h3>
+          <p data-i18n="f3_t">Start any of your browsers from a menu, without changing the default one.</p>
+        </div>
+        <div class="feature">
+          <div class="ic"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z"/></g></svg></div>
+          <h3 data-i18n="f4">Fast</h3>
+          <p data-i18n="f4_t">A small native program: it opens the link and exits. Nothing has to run in the background.</p>
+        </div>
+        <div class="feature">
+          <div class="ic"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/></g></svg></div>
+          <h3 data-i18n="f5">Private</h3>
+          <p data-i18n="f5_t">Your links and rules stay on your computer, in one readable settings file.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="platform" id="rules">
+    <div class="wrap">
+      <div class="head"><svg><use href="#i-route"/></svg><h2 data-i18n="rules_h">Rules you can read</h2></div>
+      <p class="sub" data-i18n="rules_sub">Give a rule a name, list the addresses and pick a browser. A link that matches no rule opens in your default browser.</p>
+      <div class="shots">
+        <figure><img data-shot="rules" src="screenshots/rules-en.png" width="1280" height="1240" loading="lazy" data-i18n-alt="alt1" alt="The list of rules with the browser of each one"><figcaption data-i18n="cap1">Drag rules to reorder them, switch any of them off</figcaption></figure>
+        <figure><img data-shot="rule" src="screenshots/rule-en.png" width="1280" height="1240" loading="lazy" data-i18n-alt="alt2" alt="Editing a rule: name, browser and addresses"><figcaption data-i18n="cap2">One rule can hold any number of addresses</figcaption></figure>
+      </div>
+      <table class="patterns">
+        <tr><td><code>example.com</code></td><td data-i18n="p1">the site, with or without <code>www.</code></td></tr>
+        <tr><td><code>*.example.com</code></td><td data-i18n="p2">the site and all its subdomains</td></tr>
+        <tr><td><code>github.com/my-org/*</code></td><td data-i18n="p3">that section of the site; <code>*</code> stands for any text</td></tr>
+        <tr><td><code>github.com/my-org</code></td><td data-i18n="p4">only that exact address</td></tr>
+        <tr><td><code>re:^https://.*\.pdf$</code></td><td data-i18n="p5">links that match the regular expression</td></tr>
+      </table>
+      <p class="note" data-i18n="rules_note">Links from other applications pass through URL Router. A link clicked inside a browser stays in that browser.</p>
+    </div>
+  </section>
+
+  <section class="platform" id="install">
+    <div class="wrap">
+      <div class="head"><svg><use href="#i-linux"/></svg><h2 data-i18n="inst_h">Install on Linux</h2></div>
+      <p class="sub" data-i18n="inst_sub">A native GTK 4 app in English and Russian. Signed package repositories for x86_64 and ARM — updates arrive with your system ones.</p>
+      <div class="steps">
+        <div class="step">
+          <h3><span class="n">F</span>Fedora 45</h3>
+          <p data-i18n="fedora_t">Add the repository and install:</p>
+          <div class="code"><pre><code>sudo dnf config-manager addrepo \
+  --from-repofile=https://evilx.github.io/urlrouter/urlrouter.repo
+sudo dnf install urlrouter</code></pre></div>
+        </div>
+        <div class="step">
+          <h3><span class="n">U</span>Ubuntu 24.04 / 26.04</h3>
+          <p data-i18n="ubuntu_t">Add the signing key and the repository, then install:</p>
+          <div class="code"><pre><code>sudo install -d /etc/apt/keyrings
+curl -fsSL https://evilx.github.io/urlrouter/key.gpg \
+  | sudo tee /etc/apt/keyrings/urlrouter.gpg &gt; /dev/null
+echo "deb [signed-by=/etc/apt/keyrings/urlrouter.gpg] https://evilx.github.io/urlrouter/deb $(. /etc/os-release &amp;&amp; echo $VERSION_CODENAME) main" \
+  | sudo tee /etc/apt/sources.list.d/urlrouter.list
+sudo apt update &amp;&amp; sudo apt install urlrouter</code></pre></div>
+        </div>
+        <div class="step">
+          <h3><span class="n">✓</span><span data-i18n="last_h">Switch it on</span></h3>
+          <p data-i18n="last_t">Open <b>URL Router</b> and press <b>Set as System Browser</b>. The menu can give the system its previous browser back.</p>
+          <p data-i18n="tray_t">GNOME shows the top bar icon with the <a href="https://extensions.gnome.org/extension/615/appindicator-support/">AppIndicator extension</a>. Links are routed with or without it.</p>
+        </div>
+      </div>
+      <p class="note" data-i18n="linux_note">Prefer a single file? RPM and DEB packages are attached to every
+        <a href="https://github.com/EvilX/urlrouter/releases/latest">release</a>.
+        Building from source is described in the <a href="https://github.com/EvilX/urlrouter#readme">README</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span data-i18n="foot_l">URL Router · Apache License 2.0</span>
+    <span data-i18n="foot_r"><a href="https://github.com/EvilX/urlrouter">Source on GitHub</a> ·
+      <a href="https://github.com/EvilX/urlrouter/issues">Report an issue</a> ·
+      <a href="https://github.com/sponsors/EvilX">Sponsor</a></span>
+  </div>
+</footer>
+
+<script>
+// Translations. English is in the markup itself, so it also works without JS.
+var T = {
+  ru: {
+    title: 'URL Router — каждая ссылка в нужном браузере',
+    desc: 'Открывает каждую ссылку в браузере, выбранном по вашим правилам. Программа для Linux и GNOME.',
+    nav_rules: 'Правила', nav_install: 'Установка', nav_sponsor: 'Поддержать',
+    h1: 'Каждая ссылка —<br><em>в нужном браузере</em>',
+    lead: 'URL Router становится системным браузером и передаёт каждую ссылку тому, который выбран по вашим правилам: рабочие сайты — в один браузер, всё остальное — в другой.',
+    cta_install: 'Установить на Linux', cta_source: 'Исходный код',
+    release: 'Последний выпуск <b>%s</b> · ',
+    license: 'Бесплатно, открытый код · Apache 2.0',
+    f1: 'Правила по адресу', f1_t: 'По сайту, поддомену, разделу сайта или регулярному выражению. Срабатывает первое подходящее.',
+    f2: 'Любой браузер', f2_t: 'Установленные браузеры находятся сами. Для профиля или приватного окна добавьте свою команду.',
+    f3: 'Значок в панели', f3_t: 'Запускайте любой браузер из меню, не меняя браузер по умолчанию.',
+    f4: 'Быстро', f4_t: 'Небольшая нативная программа: открывает ссылку и завершается. Держать её в фоне не нужно.',
+    f5: 'Приватно', f5_t: 'Ссылки и правила остаются на вашем компьютере, в одном понятном файле настроек.',
+    rules_h: 'Понятные правила',
+    rules_sub: 'Назовите правило, перечислите адреса и выберите браузер. Если ни одно правило не подошло, ссылка откроется в браузере по умолчанию.',
+    alt1: 'Список правил, у каждого указан браузер', cap1: 'Порядок меняется перетаскиванием, любое правило можно выключить',
+    alt2: 'Правка правила: название, браузер и адреса', cap2: 'В одном правиле может быть сколько угодно адресов',
+    p1: 'сайт, с <code>www.</code> или без', p2: 'сайт и все его поддомены', p3: 'раздел сайта; <code>*</code> означает любой текст', p4: 'только этот точный адрес', p5: 'ссылки, подходящие под регулярное выражение',
+    rules_note: 'Через URL Router проходят ссылки из других приложений. Клики внутри уже открытого браузера остаются в нём.',
+    inst_h: 'Установка на Linux',
+    inst_sub: 'Нативная программа на GTK 4, на английском и русском. Подписанные репозитории пакетов для x86_64 и ARM — обновления приходят вместе с системными.',
+    fedora_t: 'Подключите репозиторий и установите:',
+    ubuntu_t: 'Добавьте ключ подписи и репозиторий, затем установите:',
+    last_h: 'Включите',
+    last_t: 'Откройте <b>URL Router</b> и нажмите <b>Set as System Browser</b>. Вернуть прежний браузер можно через меню. Русский язык включается в меню ☰ → <b>Language</b>.',
+    tray_t: 'В GNOME для значка в панели нужно <a href="https://extensions.gnome.org/extension/615/appindicator-support/">расширение AppIndicator</a>. Правила работают и без него.',
+    linux_note: 'Нужен просто файл? Пакеты RPM и DEB приложены к каждому <a href="https://github.com/EvilX/urlrouter/releases/latest">выпуску</a>. Сборка из исходников описана в <a href="https://github.com/EvilX/urlrouter/blob/main/README.ru.md">README</a>.',
+    foot_l: 'URL Router · Лицензия Apache 2.0',
+    foot_r: '<a href="https://github.com/EvilX/urlrouter">Исходники на GitHub</a> · <a href="https://github.com/EvilX/urlrouter/issues">Сообщить об ошибке</a> · <a href="https://github.com/sponsors/EvilX">Поддержать</a>',
+    copy: 'Копировать'
+  },
+  el: {
+    title: 'URL Router — κάθε σύνδεσμος στον σωστό φυλλομετρητή',
+    desc: 'Ανοίγει κάθε σύνδεσμο στον φυλλομετρητή που επιλέγουν οι κανόνες σας. Εφαρμογή για Linux και GNOME.',
+    nav_rules: 'Κανόνες', nav_install: 'Εγκατάσταση', nav_sponsor: 'Υποστήριξη',
+    h1: 'Κάθε σύνδεσμος<br><em>στον σωστό φυλλομετρητή</em>',
+    lead: 'Το URL Router παίρνει τη θέση του φυλλομετρητή του συστήματος και προωθεί κάθε σύνδεσμο σε εκείνον που επιλέγουν οι κανόνες σας: οι ιστότοποι της δουλειάς στον έναν, όλα τα άλλα σε άλλον.',
+    cta_install: 'Εγκατάσταση στο Linux', cta_source: 'Πηγαίος κώδικας',
+    release: 'Τελευταία έκδοση <b>%s</b> · ',
+    license: 'Δωρεάν, ανοιχτός κώδικας · Apache 2.0',
+    f1: 'Κανόνες ανά διεύθυνση', f1_t: 'Ανά ιστότοπο, υποτομέα, ενότητα ή κανονική έκφραση. Ισχύει ο πρώτος που ταιριάζει.',
+    f2: 'Κάθε φυλλομετρητής', f2_t: 'Οι εγκατεστημένοι εντοπίζονται αυτόματα. Προσθέστε δική σας εντολή για προφίλ ή ιδιωτικό παράθυρο.',
+    f3: 'Εικονίδιο στην επάνω γραμμή', f3_t: 'Ανοίξτε όποιον φυλλομετρητή θέλετε από ένα μενού, χωρίς να αλλάξει ο προεπιλεγμένος.',
+    f4: 'Γρήγορο', f4_t: 'Μια μικρή εγγενής εφαρμογή: ανοίγει τον σύνδεσμο και τερματίζει. Δεν χρειάζεται να τρέχει στο παρασκήνιο.',
+    f5: 'Ιδιωτικό', f5_t: 'Οι σύνδεσμοι και οι κανόνες μένουν στον υπολογιστή σας, σε ένα ευανάγνωστο αρχείο ρυθμίσεων.',
+    rules_h: 'Ευανάγνωστοι κανόνες',
+    rules_sub: 'Δώστε όνομα στον κανόνα, γράψτε τις διευθύνσεις και επιλέξτε φυλλομετρητή. Αν δεν ταιριάζει κανένας κανόνας, ο σύνδεσμος ανοίγει στον προεπιλεγμένο.',
+    alt1: 'Η λίστα των κανόνων με τον φυλλομετρητή του καθενός', cap1: 'Σύρετε τους κανόνες για αλλαγή σειράς, απενεργοποιήστε όποιον θέλετε',
+    alt2: 'Επεξεργασία κανόνα: όνομα, φυλλομετρητής και διευθύνσεις', cap2: 'Ένας κανόνας χωρά όσες διευθύνσεις θέλετε',
+    p1: 'ο ιστότοπος, με ή χωρίς <code>www.</code>', p2: 'ο ιστότοπος και όλοι οι υποτομείς του', p3: 'αυτή η ενότητα· το <code>*</code> σημαίνει οποιοδήποτε κείμενο', p4: 'μόνο αυτή ακριβώς η διεύθυνση', p5: 'σύνδεσμοι που ταιριάζουν στην κανονική έκφραση',
+    rules_note: 'Από το URL Router περνούν οι σύνδεσμοι άλλων εφαρμογών. Όσους πατάτε μέσα σε έναν φυλλομετρητή ανοίγουν σε αυτόν.',
+    inst_h: 'Εγκατάσταση στο Linux',
+    inst_sub: 'Εγγενής εφαρμογή GTK 4 στα αγγλικά και τα ρωσικά. Υπογεγραμμένα αποθετήρια πακέτων για x86_64 και ARM — οι ενημερώσεις έρχονται μαζί με του συστήματος.',
+    fedora_t: 'Προσθέστε το αποθετήριο και εγκαταστήστε:',
+    ubuntu_t: 'Προσθέστε το κλειδί υπογραφής και το αποθετήριο και μετά εγκαταστήστε:',
+    last_h: 'Ενεργοποίηση',
+    last_t: 'Ανοίξτε το <b>URL Router</b> και πατήστε <b>Set as System Browser</b>. Από το μενού μπορείτε να επαναφέρετε τον προηγούμενο φυλλομετρητή.',
+    tray_t: 'Στο GNOME το εικονίδιο εμφανίζεται με την <a href="https://extensions.gnome.org/extension/615/appindicator-support/">επέκταση AppIndicator</a>. Οι κανόνες λειτουργούν και χωρίς αυτήν.',
+    linux_note: 'Θέλετε απλώς ένα αρχείο; Πακέτα RPM και DEB επισυνάπτονται σε κάθε <a href="https://github.com/EvilX/urlrouter/releases/latest">έκδοση</a>. Η μεταγλώττιση από τον πηγαίο κώδικα περιγράφεται στο <a href="https://github.com/EvilX/urlrouter#readme">README</a>.',
+    foot_l: 'URL Router · Άδεια Apache 2.0',
+    foot_r: '<a href="https://github.com/EvilX/urlrouter">Πηγαίος κώδικας στο GitHub</a> · <a href="https://github.com/EvilX/urlrouter/issues">Αναφορά προβλήματος</a> · <a href="https://github.com/sponsors/EvilX">Υποστήριξη</a>',
+    copy: 'Αντιγραφή'
+  }
+};
+// Screenshots exist only in English and Russian.
+var SHOTS = { ru: 'ru' };
+
+var EN = {
+  title: document.title,
+  desc: document.querySelector('meta[name=description]').content,
+  release: 'Latest release <b>%s</b> · ',
+  copy: 'Copy'
+};
+document.querySelectorAll('[data-i18n]').forEach(function (el) { EN[el.dataset.i18n] = el.innerHTML; });
+document.querySelectorAll('[data-i18n-alt]').forEach(function (el) { EN[el.dataset.i18nAlt] = el.alt; });
+T.en = EN;
+
+function store(fn) { try { return fn(); } catch (e) { return null; } }
+
+function pickLang() {
+  var q = new URLSearchParams(location.search).get('lang');
+  if (T[q]) return q;
+  var saved = store(function () { return localStorage.getItem('lang'); });
+  if (T[saved]) return saved;
+  var list = navigator.languages || [navigator.language || 'en'];
+  for (var i = 0; i < list.length; i++) {
+    var code = String(list[i]).slice(0, 2).toLowerCase();
+    if (T[code]) return code;
+  }
+  return 'en';
+}
+
+var lang = 'en', tag = '';
+
+function t(key) { return (T[lang] && T[lang][key]) || EN[key]; }
+
+function apply(l) {
+  lang = l;
+  document.documentElement.lang = l;
+  document.title = t('title');
+  document.querySelector('meta[name=description]').content = t('desc');
+  document.querySelectorAll('[data-i18n]').forEach(function (el) { el.innerHTML = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-alt]').forEach(function (el) { el.alt = t(el.dataset.i18nAlt); });
+  document.querySelectorAll('[data-shot]').forEach(function (img) {
+    img.src = 'screenshots/' + img.dataset.shot + '-' + (SHOTS[l] || 'en') + '.png';
+  });
+  document.querySelectorAll('.copy').forEach(function (b) { b.title = t('copy'); b.setAttribute('aria-label', t('copy')); });
+  document.querySelectorAll('.langs button').forEach(function (b) {
+    b.setAttribute('aria-pressed', b.dataset.lang === l ? 'true' : 'false');
+  });
+  document.getElementById('release').innerHTML = tag ? t('release').replace('%s', tag) : '';
+}
+
+document.querySelectorAll('.langs button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    store(function () { localStorage.setItem('lang', b.dataset.lang); });
+    var u = new URL(location.href);
+    u.searchParams.delete('lang');
+    history.replaceState(null, '', u);
+    apply(b.dataset.lang);
+  });
+});
+
+// Copy buttons on the command blocks.
+document.querySelectorAll('.code').forEach(function (block) {
+  var btn = document.createElement('button');
+  btn.className = 'copy';
+  btn.type = 'button';
+  btn.innerHTML = '<svg><use href="#i-copy"/></svg>';
+  btn.addEventListener('click', function () {
+    navigator.clipboard.writeText(block.querySelector('code').textContent).then(function () {
+      btn.classList.add('done');
+      btn.innerHTML = '<svg><use href="#i-check"/></svg>';
+      setTimeout(function () {
+        btn.classList.remove('done');
+        btn.innerHTML = '<svg><use href="#i-copy"/></svg>';
+      }, 1600);
+    });
+  });
+  block.appendChild(btn);
+});
+
+apply(pickLang());
+
+// The latest version, shown under the buttons.
+fetch('https://api.github.com/repos/EvilX/urlrouter/releases/latest')
+  .then(function (r) { return r.ok ? r.json() : null; })
+  .then(function (rel) {
+    if (!rel) return;
+    tag = String(rel.tag_name).replace(/[<>&"]/g, '');
+    apply(lang);
+  })
+  .catch(function () {});
+</script>
+</body>
+</html>

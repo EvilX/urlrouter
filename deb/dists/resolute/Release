@@ -1,0 +1,31 @@
+Architectures: amd64 arm64
+Codename: resolute
+Components: main
+Date: Mon, 28 Dec 2026 23:20:58 +0000
+Label: urlrouter
+Origin: urlrouter
+Suite: resolute
+MD5Sum:
+ ef9e46c1e70f5282cca901fb83e78461              152 Release
+ f43e41c26244e8cec1762f7b322ba3d8             3288 main/binary-amd64/Packages
+ 16e6ed062f5d20176495e7453495e245             1120 main/binary-amd64/Packages.gz
+ 1c3ef5072e95a11645863519e0c31c1b             3450 main/binary-arm64/Packages
+ 11ad857af48c9cdd2bd71e0242dab290             1142 main/binary-arm64/Packages.gz
+SHA1:
+ 6d9f15398993f38881568f09d87768ead6854b36              152 Release
+ 78c72a3f4e32f98e3798cb51e15309ac5ee63a44             3288 main/binary-amd64/Packages
+ 0b26f8ef9633e14c20f42f9905b324b0e2ca10a7             1120 main/binary-amd64/Packages.gz
+ 697878779b5a37f539d3e4a8e1a447a32ee39caa             3450 main/binary-arm64/Packages
+ 1d9b170d9230de51db235b1451d3b19ff3f2f59c             1142 main/binary-arm64/Packages.gz
+SHA256:
+ 9a915d037489485d36f86d64728e101d6f21ac9bf2878e8431e2e2f78e26193d              152 Release
+ 843f995f3ff4582d6eba62dafb23fad6288482656287e5e3f6390fad3147dff4             3288 main/binary-amd64/Packages
+ 6ace9a3d4e1a03ace565986a1b4edd7f2c98968e810e6728749ec6daa613ddbd             1120 main/binary-amd64/Packages.gz
+ f1f14f56e6f5f3a763ac7b83485c8117230705dca790bbfabad9c6e65cf2f8a4             3450 main/binary-arm64/Packages
+ ac49de4ad0ea4e4e9f11231be16309d3bba60668c31a2fee21005fbc5d2004c3             1142 main/binary-arm64/Packages.gz
+SHA512:
+ e6f0d00aceb389ab8645f28e89c4d69fe2bb2adae2f461e5e6ec379b03a3b0310d6a32e0ab2f98de22a67c563255ea6523896878d2e54093e89ffe1b77fe8a1f              152 Release
+ 66bf860982c9052ed0218855edb652377080eb7b9486c02f412bf6a6041ec197f0c0f5e0fd55eec03956c324c2a7e0ef1adcd11b9c0b85ac6ab615f87d83a1eb             3288 main/binary-amd64/Packages
+ feddc004dbf124425227d8696b325ef5cc37caaebe95d8981ce68324706ad95a3ff919ac154a78ebae3332a0110e39f035970fd2bbc9c12827dc874175579471             1120 main/binary-amd64/Packages.gz
+ ba0f76ef61b4d9b808f10ecf03e2da786f8a1ffc9052ed284c2f24e1b0e57dbc7cf2dda8f5c2e68720fea54fc7be1bd8b27b88df82a0fdd56a3e8a5d0f2f38d6             3450 main/binary-arm64/Packages
+ ccc46e4c2a8d225b9673cff5a9baf3b5586248fd333dd823849d861bfe710e05e34abfd3ae73dabc3673fe486bf8ef3c804e220af5ebe31fe1ff6776a0afa98f             1142 main/binary-arm64/Packages.gz

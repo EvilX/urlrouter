@@ -1,0 +1,31 @@
+Architectures: amd64 arm64
+Codename: noble
+Components: main
+Date: Mon, 28 Dec 2026 23:20:58 +0000
+Label: urlrouter
+Origin: urlrouter
+Suite: noble
+MD5Sum:
+ 6c815f178fc81f6792daa5b21a4329bd              146 Release
+ abc2ec386e373c0d2b498fd3221a49f9             3279 main/binary-amd64/Packages
+ c5f04e96ffcfe174bfe46251ddc806a8             1120 main/binary-amd64/Packages.gz
+ 2203e22df85c9ee8faf0eaf225c3f4b9             3441 main/binary-arm64/Packages
+ e7ee00a8fe67638867efbbc8324da86a             1137 main/binary-arm64/Packages.gz
+SHA1:
+ 088c83deac704d8b69fa0140d676a31649bfa4b9              146 Release
+ 4b36300b6e8f28433cf3ff32a1037f95a0aa3360             3279 main/binary-amd64/Packages
+ ca28c1ea9820680dfd0c7c07b26254c9091fdbae             1120 main/binary-amd64/Packages.gz
+ ccdcd3cb4578900106362578525393a862479cc0             3441 main/binary-arm64/Packages
+ ed64e43648207820acc5b57ea710a08aa5accba5             1137 main/binary-arm64/Packages.gz
+SHA256:
+ e58930e3013c789fb4dae8ff14644d7faca24c1acaf164d3eb517c0ede73d53d              146 Release
+ 29d008aef1e28225f4e20c09a8b3ef76292cc966eccc9563ce4578cddd644e35             3279 main/binary-amd64/Packages
+ 9de0f27f06a6bfca6c9968b8b09ee95f438b08dffd02144a6bb321b6d59bd8c9             1120 main/binary-amd64/Packages.gz
+ aaf21cbf79765b69cd1f5795c0e58b202dbce1b65e06cb48422f85970e607422             3441 main/binary-arm64/Packages
+ be4069f29b3380237ec256312411b61379831a1b95a85a32952c66c9b6379eda             1137 main/binary-arm64/Packages.gz
+SHA512:
+ 1dea5615e4e98c6da3157ccc755f839a1af43e54e24d39c73dd1df44feec5f1471d82e544b352649f8fdbd786ab4d719aa9449c5307a53b2b413522942984850              146 Release
+ 8051cd74836fb00bbd07b2a1d89f1f89dee5c5aaa37518626013a1e8e2819b93e68afaac9b1dd8f2d30deecf0a59127fd1f5eef2fcb35cefdc5b3135ad46ca52             3279 main/binary-amd64/Packages
+ 033176f450fe5b86cff14f8d19a7c2801764b4c6bb9b627bd933e5e8393fe8022d4fd5ca0bf9ce98b968b9cb7b1dbefc82c49713cb257770ccb29f81903a1911             1120 main/binary-amd64/Packages.gz
+ fd71ea66615cf516df62236dcdb401d28a523b823694d66ab73069e57783d4e63322e74a10e12d511f07918b3ab1b8699025a5c5d67bfe39273a816ec03a7c2a             3441 main/binary-arm64/Packages
+ 6b6a202bbe366928aa95541e0105a05c7d7943399612dd9d97f48ee8f36eb46ecd875e2603e1705ad9f14d298e2d94046399ad3c9a580cd85cff899345f1cd1c             1137 main/binary-arm64/Packages.gz
